@@ -1,0 +1,25 @@
+name: Align VietAuto 0.4.2 source tag
+on:
+  push:
+    branches: [vietauto-v042-release-tag-correction]
+permissions:
+  contents: write
+jobs:
+  align-tag:
+    if: github.repository == 'vietho88/Vietauto'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Correct only the source tag for the verified APK
+        run: |
+          set -euo pipefail
+          wanted=0d9f5609bb0979facc841107de9961be31b3eff6
+          original=db4e635615c56bfae4242f530952d291373923fe
+          current="$(git ls-remote origin refs/tags/v0.4.2 | awk '$2=="refs/tags/v0.4.2" { print $1 }')"
+          [ "$current" = "$original" ]
+          git cat-file -e "$wanted^{commit}"
+          git push --force-with-lease="refs/tags/v0.4.2:$original" origin "$wanted:refs/tags/v0.4.2"
+          test "$(git ls-remote origin refs/tags/v0.4.2 | cut -f1)" = "$wanted"
