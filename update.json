@@ -1,9 +1,9 @@
 {
-  "version": "0.4.1",
-  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.4.1",
-  "notes": "- Ẩn tiêu đề chia màn hình VF6, đưa nút đổi ứng dụng và chỉnh bố cục xuống dock. Hai ô hiển thị sát nhau.\n- Bộ chọn mở ngay trong VietAuto, không tạo cửa sổ riêng. Nếu ứng dụng mới không mở được, VietAuto giữ ô cũ.\n- Trên điện thoại: **Cài đặt → Báo lỗi** để xem, sao chép hoặc chia sẻ nhật ký. Không tự gửi log.\n\nAPK dùng cùng mã ứng dụng và chứng chỉ ký với bản 0.4.0, không cần gỡ bản cũ. Đã kiểm thử và build trên GitHub Actions. Chưa xác minh lỗi rớt kết nối trên xe thật; chỉ thử các thao tác khi VF6 đang đỗ.\n",
-  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.4.1/VietAuto-VF6-0.4.1.apk",
-  "name": "VietAuto-VF6-0.4.1.apk",
+  "version": "0.4.2",
+  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.4.2",
+  "notes": "- Thay dòng “Ứng dụng điện thoại” bằng nút ⋯ ở góc trên mỗi ô. Bấm nút để chọn ứng dụng thay thế; dock dưới vẫn dùng được.\n- Mục **Cài đặt → Báo lỗi** ghi thêm trạng thái bật, tắt và Always On Display của màn điện thoại trong phiên chiếu. Không tự gửi nhật ký.\n\nLỗi hai ô đen khi màn điện thoại tắt chưa được sửa trong bản này. Không thay đổi giới hạn video khi xe chạy. APK dùng cùng mã ứng dụng và chứng chỉ ký với 0.4.1; không cần gỡ bản cũ. Đã kiểm thử trên CI, chưa thử lại trên VF6 thật.\n",
+  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.4.2/VietAuto-VF6-0.4.2.apk",
+  "name": "VietAuto-VF6-0.4.2.apk",
   "size": 18987504,
-  "sha256": "f146cb8007ba6085dd4c0300402778a0ea0de3e7b36fc9ca5e4ade856ce30b5b"
+  "sha256": "ef5758db9e577fd17e8fcb968a5495f12b0d5a6d6d25ce2c0132a3ed168c718c"
 }
