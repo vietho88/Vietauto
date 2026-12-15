@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_switch_kept">Không mở được ứng dụng mới. Đã giữ nguyên ô cũ.</string>
+    <string name="workspace_switch_starting">Đang mở ứng dụng… Chạm để hủy</string>
+</resources>

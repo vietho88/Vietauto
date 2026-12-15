@@ -248,6 +248,7 @@ class MainActivity : ComponentActivity() {
 /** The settings pages, Android Auto style: one per topic, opened from the home page. */
 private enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: ImageVector, val parent: Page? = null) {
     DEBUG_AUTOMATION(R.string.debug_automation_title, R.string.debug_automation_subtitle, Icons.Rounded.Tune),
+    SUPPORT(R.string.support_title, R.string.support_subtitle, Icons.Rounded.BugReport),
     UPDATES(R.string.app_update_title, R.string.app_update_subtitle, Icons.Rounded.SystemUpdate),
     WORKSPACE(R.string.workspace_quick_setup, R.string.workspace_quick_hint, Icons.Rounded.Dashboard),
     CAR_SCREEN(R.string.setup_page_car_screen_title, R.string.setup_page_car_screen_subtitle, Icons.Rounded.Dashboard),
@@ -384,7 +385,7 @@ private fun Home() {
                                 item { Text(stringResource(R.string.phone_tab_settings), style = MaterialTheme.typography.headlineSmall) }
                                 item {
                                     PageGroup(
-                                        listOf(Page.CONNECTION, Page.APPS, Page.CAR_DATA, Page.HOME_ACTIONS, Page.ADVANCED, Page.DEBUG_AUTOMATION, Page.UPDATES),
+                                        listOf(Page.CONNECTION, Page.SUPPORT, Page.APPS, Page.CAR_DATA, Page.HOME_ACTIONS, Page.ADVANCED, Page.DEBUG_AUTOMATION, Page.UPDATES),
                                     ) { page = it }
                                 }
                             }
@@ -407,6 +408,7 @@ private fun Home() {
                 ) {
                     when (p) {
                         Page.DEBUG_AUTOMATION -> item { net.prototux.aare.debugcontrol.DebugAutomationScreen() }
+                        Page.SUPPORT -> item { SupportReport() }
                         Page.UPDATES -> item { net.prototux.aare.updates.GitHubUpdateScreen() }
                         Page.WORKSPACE -> item { StandaloneAppsSection(settings, ctx) }
                         Page.CAR_SCREEN -> {
@@ -443,7 +445,7 @@ private fun Home() {
 private fun CategoryRow(page: Page, onClick: () -> Unit) {
     val badge = when (page) {
         Page.WORKSPACE, Page.APPS -> Color(0xFF6349AE)
-        Page.CAR_SCREEN, Page.DEBUG_AUTOMATION -> Color(0xFFA64148)
+        Page.CAR_SCREEN, Page.DEBUG_AUTOMATION, Page.SUPPORT -> Color(0xFFA64148)
         Page.AUDIO, Page.VISUALS -> Color(0xFF9C3E74)
         Page.ASSISTANT -> Color(0xFF306E69)
         Page.MESSAGES -> Color(0xFF3D7845)

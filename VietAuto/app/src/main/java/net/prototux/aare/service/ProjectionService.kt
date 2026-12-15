@@ -39,6 +39,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import net.prototux.aare.DiagAapLog
 import net.prototux.aare.DiagLog
+import net.prototux.aare.diagnostics.SupportEvent
+import net.prototux.aare.diagnostics.SupportLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.PinnedHeadUnits
 import net.prototux.aare.R
@@ -215,6 +217,7 @@ class ProjectionService : Service() {
         usbPermissionPending = null
         // The session closes a moment later (after its bye-bye); forget it first so its onEnded is ignored.
         val s = session
+        if (s != null) SupportLog.record(if (userEnded) SupportEvent.USER_STOPPED else SupportEvent.SERVICE_STOPPED)
         session = null
         s?.stop()
         // Sessions borrow this hub (ownsMedia = false): only the service can release its browser and listeners.
@@ -316,6 +319,7 @@ class ProjectionService : Service() {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    SupportLog.record(SupportEvent.WIRELESS_FAILED, e)
                     log("wireless: ${e.message}")
                     val step = WirelessRetry.next(WirelessRetry.classify(e, changingWifi), retries, restartRedials, retryWhenNotReady,
                         hasSession = { session != null },
@@ -436,6 +440,7 @@ class ProjectionService : Service() {
                 val attempt = reconnectsUsed + 1
                 val wait = WirelessReconnect.delayBefore(attempt) ?: break
                 reconnectsUsed = attempt
+                SupportLog.record(SupportEvent.WIRELESS_RETRY)
                 log("wireless: the link to the car dropped; reconnecting in ${wait / 1000} s ($attempt/${WirelessReconnect.ATTEMPTS})")
                 val status = getString(R.string.notif_status_reconnecting, attempt, WirelessReconnect.ATTEMPTS)
                 _state.update { it.copy(status = status) }
@@ -452,6 +457,7 @@ class ProjectionService : Service() {
                 }
                 if (session != null) return@launch
             }
+            SupportLog.record(SupportEvent.RETRIES_EXHAUSTED)
             endReconnecting("no link after ${WirelessReconnect.ATTEMPTS} attempts")
         }
     }
@@ -688,6 +694,11 @@ class ProjectionService : Service() {
             releaseWakeLock()
         }
         userEnded = false
+        SupportLog.record(when (kind) {
+            LinkKind.USB -> SupportEvent.USB_CONNECTING
+            LinkKind.WIRELESS -> SupportEvent.WIRELESS_CONNECTING
+            LinkKind.HEAD_UNIT_SERVER -> SupportEvent.SERVER_CONNECTING
+        })
         // A wireless head unit's Bluetooth link, watched so a drop later can tell an ignition off.
         if (kind.watchesBluetooth(peerKey, android.bluetooth.BluetoothAdapter::checkBluetoothAddress)) watchBluetooth(peerKey) else unwatchBluetooth()
         sessionHandshake = wirelessHandshake?.let { peerKey to it }
@@ -743,6 +754,13 @@ class ProjectionService : Service() {
         override fun onEnded(session: CarSession, reason: String, certificateRefusal: CertificateRefusal?, pinRefusal: PinRefusal?) {
             if (destroyed || this@ProjectionService.session !== session) return
             this@ProjectionService.session = null
+            SupportLog.record(when {
+                userEnded -> SupportEvent.USER_STOPPED
+                pinRefusal != null || certificateRefusal != null -> SupportEvent.TRUST_REFUSED
+                session.closeError == null -> SupportEvent.SESSION_ENDED
+                session.reachedServiceDiscovery -> SupportEvent.LINK_LOST
+                else -> SupportEvent.CONNECTION_FAILED
+            }, session.closeError)
             releaseWakeLock()
             if (lanSession && pinRefusal != null && tcpServerLan) {
                 // Refused at the handshake, before any car screen: keep listening so it can reconnect after Trust.
@@ -842,6 +860,7 @@ class ProjectionService : Service() {
 
     /** Waits for the head unit of a dropped USB link to come back, then reconnects (see [UsbReattach.next]). */
     private fun awaitUsbHeadUnit(wanted: UsbReattach.Id) {
+        SupportLog.record(SupportEvent.USB_RETRY)
         usbWait?.let(main::removeCallbacks)
         val since = SystemClock.elapsedRealtime()
         val look = object : Runnable {
@@ -860,6 +879,7 @@ class ProjectionService : Service() {
                         openUsb(back!!) // asks for the permission when it's missing
                     }
                     UsbReattach.Step.GIVE_UP -> {
+                        SupportLog.record(SupportEvent.RETRIES_EXHAUSTED)
                         usbWait = null
                         log("USB: head unit not back after $waited ms")
                         usbAccessory = null

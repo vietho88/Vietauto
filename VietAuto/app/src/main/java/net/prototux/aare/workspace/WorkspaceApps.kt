@@ -11,7 +11,7 @@ fun queryWorkspaceApps(context: Context): List<WorkspaceApp> {
     return pm.queryIntentActivities(intent, 0).mapNotNull { it.activityInfo?.packageName }
         .filter { it != context.packageName }.distinct().mapNotNull { pkg ->
             val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return@mapNotNull null
-            WorkspaceApp(pkg, pm.getApplicationLabel(info).toString(),
+            WorkspaceApp(pkg, runCatching { pm.getApplicationLabel(info).toString() }.getOrDefault(pkg),
                 runCatching { pm.getApplicationIcon(info).toBitmap(64, 64) }.getOrNull())
         }.sortedBy { it.label.lowercase() }
 }

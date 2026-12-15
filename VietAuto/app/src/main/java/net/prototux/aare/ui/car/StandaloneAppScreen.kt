@@ -80,6 +80,8 @@ internal fun StandaloneAppScreen(
      * another's. Must follow from [packageName] alone, which the session below is remembered by.
      */
     helperKey: String = AppLauncher.appKey(packageName),
+    /** When staging a workspace change, only promote the new pane once its own display started. */
+    onPhase: ((LaunchPhase) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val model = remember(packageName) { LaunchModel() }
@@ -92,6 +94,7 @@ internal fun StandaloneAppScreen(
             onDestinationLost = { latestRuntime.noticeDestinationNotOpened() })
     }
     val started = model.started
+    if (onPhase != null) LaunchedEffect(model, model.phase) { onPhase(model.phase) }
 
     val backOverride by rememberUpdatedState(onBack)
     DisposableEffect(packageName) {

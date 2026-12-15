@@ -13,6 +13,7 @@ class AareApp : Application() {
         super.onCreate()
         VietAutoLocale.apply(this)
         instance = this
+        net.prototux.aare.diagnostics.SupportLog.install(this)
         // First, before anything writes a setting: it tells a new install from an update.
         Settings(this).settleDefaults()
         DiagLog.init(this)

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="support_title">Báo lỗi</string>
+    <string name="support_subtitle">Xem và chia sẻ nhật ký kết nối, đổi ứng dụng</string>
+    <string name="support_preview">Xem trước báo cáo</string>
+    <string name="support_privacy">Chỉ lưu trên máy %1$d sự kiện gần nhất, mới nhất ở trên. Báo cáo gồm phiên bản, thời gian, mã sự kiện và vị trí lỗi trong mã nguồn nếu có. Không kèm tên ứng dụng đã mở, vị trí GPS hay mã thiết bị. Bạn tự chọn nơi gửi.</string>
+    <string name="support_empty">Chưa có sự kiện. Khi xe đang đỗ, hãy kết nối lại hoặc thử đổi ứng dụng rồi nhấn Làm mới.</string>
+    <string name="support_refresh">Làm mới</string>
+    <string name="support_share">Chia sẻ báo cáo</string>
+    <string name="support_share_failed">Không mở được trình chia sẻ. Hãy sao chép báo cáo.</string>
+    <string name="support_copy">Sao chép báo cáo</string>
+    <string name="support_copied">Đã sao chép báo cáo.</string>
+    <string name="support_copy_failed">Không sao chép được. Hãy thử chia sẻ báo cáo.</string>
+    <string name="support_clear">Xóa nhật ký</string>
+    <string name="support_clear_question">Xóa toàn bộ nhật ký báo lỗi?</string>
+    <string name="support_clear_hint">Các sự kiện đã lưu trong mục Báo lỗi, kể cả sự kiện mới sau khi mở trang, sẽ bị xóa khỏi máy. Thao tác này không thu hồi báo cáo đã gửi.</string>
+    <string name="support_clear_failed">Chưa xóa được nhật ký. Vui lòng thử lại.</string>
+</resources>

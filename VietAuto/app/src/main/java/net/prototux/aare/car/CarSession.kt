@@ -73,6 +73,8 @@ import net.prototux.aare.aap.channels.VideoChannel
 import net.prototux.aare.aap.channels.WifiProjectionChannel
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
+import net.prototux.aare.diagnostics.SupportEvent
+import net.prototux.aare.diagnostics.SupportLog
 import net.prototux.aare.KnownHeadUnits
 import net.prototux.aare.car.calibration.CalibrationController
 import net.prototux.aare.car.calibration.TouchCalibration
@@ -312,6 +314,7 @@ class CarSession(
     private fun carKey(response: ServiceDiscoveryResponse): String = announcedAddress(response) ?: peerKey.trim()
 
     override fun onServiceDiscovery(session: AapSession, response: ServiceDiscoveryResponse): List<ServiceChannel> {
+        SupportLog.record(SupportEvent.HEAD_UNIT_READY)
         headUnitName = AapSession.describe(response).substringBefore(" [").ifBlank { response.displayName }
         val id = HeadUnitIdentity.of(response, headUnitName, session.headUnitVersion)
         headUnit = id
@@ -689,12 +692,14 @@ class CarSession(
                 if (closed) return@post
                 try {
                     startProjection(config, rightHandDrive)
+                    SupportLog.record(SupportEvent.VIDEO_STARTED)
                     startFocusAsk?.videoStarted(SystemClock.uptimeMillis())
                     videoWatch.onVideoStart()
                     main.removeCallbacks(videoFocusCheck)
                     main.postDelayed(videoFocusCheck, videoWatch.focusRetryMs)
                 } catch (e: Exception) {
                     // Never crash the app over one car: end this session and say why.
+                    SupportLog.record(SupportEvent.VIDEO_FAILED, e)
                     Log.e(TAG, "can't start the projection", e)
                     listener.onStatus(this@CarSession, context.getString(R.string.notif_status_cant_start_video, e.message))
                     aap.stop()
@@ -900,11 +905,14 @@ class CarSession(
                 main.post {
                     // The session ended, or this encoder was already replaced: nothing to restart.
                     if (closed || encoder !== enc) return@post
+                    SupportLog.record(SupportEvent.ENCODER_FAILED, e)
                     try {
                         if (!encoderRestarts.allow()) throw IllegalStateException("the encoder keeps failing", e)
                         startProjection(videoConfig ?: config, rightHandDrive)
+                        SupportLog.record(SupportEvent.VIDEO_RESTARTED)
                     } catch (failure: Exception) {
                         // Same as a failed first start: end the session (onClosed tears it all down).
+                        SupportLog.record(SupportEvent.VIDEO_FAILED, failure)
                         Log.e(TAG, "can't restart the projection", failure)
                         listener.onStatus(this@CarSession, context.getString(R.string.notif_status_cant_start_video, failure.message))
                         aap.stop()
