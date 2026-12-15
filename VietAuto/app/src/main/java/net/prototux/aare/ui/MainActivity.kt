@@ -1891,6 +1891,8 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
             Toggle(stringResource(R.string.standalone_media_video_title), stringResource(R.string.standalone_media_video_subtitle), mediaVideo) {
                 mediaVideo = it; settings.mediaVideo = it
             }
+        }
+        if (enabled && available) {
             val apps by produceState<List<LaunchableApp>?>(null) {
                 value = withContext(Dispatchers.IO) { launchableApps(ctx) }
             }
@@ -1901,8 +1903,11 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
                 Spacer(Modifier.height(8.dp))
                 net.prototux.aare.workspace.WorkspaceSetup(settings,
                     list.map { net.prototux.aare.workspace.WorkspaceApp(it.pkg, it.label) }) { pkg ->
-                    allowed = allowed + pkg
-                    settings.standaloneAppPackages = allowed
+                    if (settings.standaloneApps && Privileged.now(ctx).appLauncher) {
+                        allowed = allowed + pkg
+                        settings.standaloneAppPackages = allowed
+                        true
+                    } else false
                 }
                 list.forEach { (pkg, label, icon, navigation) ->
                     AppRow(icon, label, pkg, pkg in allowed) { on ->
@@ -1917,6 +1922,10 @@ private fun StandaloneAppsSection(settings: Settings, ctx: android.content.Conte
                     }
                 }
             }
+        } else {
+            // The app-owned dashboard and directions card are available without the launcher.
+            // No package catalogue or authorization changes from this built-in-only picker.
+            net.prototux.aare.workspace.WorkspaceSetup(settings, emptyList(), onSelectPackage = { false })
         }
     }
 }

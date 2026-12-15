@@ -98,6 +98,7 @@ internal fun WorkspaceCarPicker(
             ) {
                 if (query.isBlank()) {
                     item { PickerTile(stringResource(R.string.workspace_dashboard)) { onPick(WorkspaceConfig.DASHBOARD) } }
+                    item { PickerTile(stringResource(R.string.workspace_guidance)) { onPick(WorkspaceConfig.GUIDANCE) } }
                     item { PickerTile(stringResource(R.string.workspace_empty)) { onPick(null) } }
                 }
                 if (loading || error || matches.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {

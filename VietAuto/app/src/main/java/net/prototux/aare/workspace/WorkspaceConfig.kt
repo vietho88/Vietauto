@@ -32,6 +32,8 @@ data class WorkspaceConfig(
         else -> "columns"
     } else layout
 
+    fun hasVisibleBuiltIn(): Boolean = packages.take(panes).any(::isBuiltIn)
+
     fun splitKey(path: String) = "$panes:$effectiveLayout:$path"
 
     fun resize(path: String, weights: List<Float>): WorkspaceConfig =
@@ -65,6 +67,12 @@ data class WorkspaceConfig(
     companion object {
         val RATIOS = listOf(0.5f, 0.6f, 0.7f)
         const val DASHBOARD = "@vf6-dashboard"
+        const val GUIDANCE = "@vf6-guidance"
+
+        /** Built-ins use reserved IDs in the existing JSON; they are never phone packages. */
+        fun isBuiltIn(slot: String?): Boolean = slot == DASHBOARD || slot == GUIDANCE
+        fun isPhoneApp(slot: String?): Boolean = slot != null && !isBuiltIn(slot)
+        fun mayShowPhoneApp(slot: String?, launcherReady: Boolean): Boolean = launcherReady && isPhoneApp(slot)
         fun layoutsFor(count: Int): List<String> = when (count) {
             1 -> listOf("columns")
             2 -> listOf("columns", "rows")

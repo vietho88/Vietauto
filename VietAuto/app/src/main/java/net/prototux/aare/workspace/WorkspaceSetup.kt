@@ -22,7 +22,7 @@ data class WorkspaceApp(val pkg: String, val label: String, val icon: android.gr
 
 /** Phone configuration: choose the layout, then assign allowed phone apps to numbered slots. */
 @Composable
-fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage: (String) -> Unit) {
+fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage: (String) -> Boolean) {
     var config by remember { mutableStateOf(settings.workspace) }
     DisposableEffect(settings) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -32,7 +32,13 @@ fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage
         onDispose { settings.unregisterListener(listener) }
     }
     var choosing by remember { mutableStateOf<Int?>(null) }
-    val selectable = listOf(WorkspaceApp(WorkspaceConfig.DASHBOARD, stringResource(R.string.workspace_dashboard))) + apps
+    val selectable = listOf(
+        WorkspaceApp(WorkspaceConfig.DASHBOARD, stringResource(R.string.workspace_dashboard)),
+        WorkspaceApp(WorkspaceConfig.GUIDANCE, stringResource(R.string.workspace_guidance)),
+    ) + apps
+
+    @Composable fun labelFor(pkg: String?): String = selectable.firstOrNull { it.pkg == pkg }?.label
+        ?: stringResource(if (WorkspaceConfig.isPhoneApp(pkg)) R.string.workspace_phone_app_unavailable else R.string.workspace_tap_choose)
     fun save(next: WorkspaceConfig) { config = next.normalized(); settings.workspace = config }
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.workspace_title), style = MaterialTheme.typography.titleMedium)
@@ -57,8 +63,7 @@ fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage
         Text(stringResource(R.string.workspace_resize_hint), style = MaterialTheme.typography.bodySmall)
         WorkspaceGeometry(config.tree(), Modifier.fillMaxWidth().height(240.dp),
             onResize = { path, weights -> save(config.resize(path, weights)) }) { slot, mod ->
-            val label = selectable.firstOrNull { it.pkg == config.packages[slot] }?.label
-                ?: stringResource(R.string.workspace_tap_choose)
+            val label = labelFor(config.packages[slot])
             Box(mod.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(12.dp))
                 .clickable { choosing = slot }.padding(8.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 Text(stringResource(R.string.workspace_slot_label, slot + 1, label), style = MaterialTheme.typography.labelMedium)
@@ -75,15 +80,19 @@ fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage
             }
         }
         repeat(config.panes) { slot ->
-            val label = selectable.firstOrNull { it.pkg == config.packages[slot] }?.label
-                ?: stringResource(R.string.workspace_choose_app)
+            val label = labelFor(config.packages[slot])
             OutlinedButton(onClick = { choosing = slot }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.workspace_slot_label, slot + 1, label))
             }
         }
     }
     choosing?.let { slot -> WorkspaceAppPicker(slot, apps, onPick = { pkg ->
-        if (pkg != null && pkg != WorkspaceConfig.DASHBOARD) onSelectPackage(pkg)
-        save(config.select(slot, pkg)); choosing = null
+        // A built-in can be selected even with no phone-launcher permission. A stale dialog must
+        // never add a phone app that is no longer in the current authorized catalogue.
+        val allowed = pkg == null || WorkspaceConfig.isBuiltIn(pkg) || apps.any { it.pkg == pkg }
+        if (allowed && (pkg == null || WorkspaceConfig.isBuiltIn(pkg) || onSelectPackage(pkg))) {
+            save(config.select(slot, pkg))
+        }
+        choosing = null
     }, onDismiss = { choosing = null }) }
 }

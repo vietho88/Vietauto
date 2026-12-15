@@ -9,7 +9,7 @@ internal class WorkspaceSwitch(val before: WorkspaceConfig, val slot: Int, val t
 
     val after = before.select(slot, target)
     private val other = target?.let { before.packages.take(before.panes).indexOf(it) } ?: -1
-    val needsLaunch = target != null && target != WorkspaceConfig.DASHBOARD && other < 0
+    val needsLaunch = WorkspaceConfig.isPhoneApp(target) && other < 0
 
     /** A reordering of two visible panes moves their existing Compose keys, not their helpers. */
     fun paneKeys(keys: List<String>): List<String> {

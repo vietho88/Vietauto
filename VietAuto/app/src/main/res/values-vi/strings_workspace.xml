@@ -10,9 +10,12 @@
     <string name="workspace_apps_loading">Đang đọc ứng dụng…</string>
     <string name="workspace_apps_error">Chưa đọc được danh sách ứng dụng. Đóng rồi mở lại để thử lại.</string>
     <string name="workspace_dashboard">VF6 · Đồng hồ &amp; tốc độ</string>
+    <string name="workspace_guidance">Chỉ đường</string>
+    <string name="workspace_guidance_empty">Chưa có chỉ đường</string>
+    <string name="workspace_phone_app_unavailable">Ứng dụng điện thoại chưa sẵn sàng</string>
     <string name="workspace_quick_setup">Màn hình xe &amp; ứng dụng</string>
     <string name="workspace_quick_hint">Chọn bố cục 1–4 ô và ứng dụng trong điện thoại</string>
-    <string name="workspace_setup_hint">Bật các ứng dụng bên dưới, sau đó chọn ứng dụng cho từng ô. Bố cục được lưu tự động. Trên xe, mở VF6 · Chia màn hình.</string>
+    <string name="workspace_setup_hint">Chọn Đồng hồ hoặc Chỉ đường cho từng ô. Bật mở ứng dụng điện thoại nếu muốn chọn app trên điện thoại. Bố cục được lưu tự động. Trên xe, mở VF6 · Chia màn hình.</string>
     <string name="workspace_count">%1$d ô</string>
     <string name="workspace_choose_app">Chọn ứng dụng điện thoại</string>
     <string name="workspace_empty">Chưa chọn ứng dụng</string>

@@ -35,6 +35,9 @@ fun WorkspaceAppPicker(
                     item { TextButton(onClick = { onPick(WorkspaceConfig.DASHBOARD) }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.workspace_dashboard))
                     } }
+                    item { TextButton(onClick = { onPick(WorkspaceConfig.GUIDANCE) }, modifier = Modifier.fillMaxWidth()) {
+                        Text(stringResource(R.string.workspace_guidance))
+                    } }
                     item { TextButton(onClick = { onPick(null) }, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.workspace_empty))
                     } }

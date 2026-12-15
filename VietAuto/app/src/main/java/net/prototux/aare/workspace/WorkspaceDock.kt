@@ -73,6 +73,7 @@ internal fun WorkspaceDock(
                         repeat(config.panes) { slot ->
                             val label = when (config.packages[slot]) {
                                 WorkspaceConfig.DASHBOARD -> stringResource(R.string.workspace_dashboard)
+                                WorkspaceConfig.GUIDANCE -> stringResource(R.string.workspace_guidance)
                                 else -> apps[slot]?.label ?: stringResource(R.string.workspace_empty)
                             }
                             DockButton(stringResource(R.string.workspace_slot_label, slot + 1, label),

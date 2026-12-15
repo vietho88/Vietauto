@@ -98,7 +98,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 choosing != null -> { dismissPicker(); true }
                 pending != null -> { cancelLaunch(); true }
                 editing -> { editing = false; true }
-                else -> focusedPackage?.let { runtime.dispatchWorkspaceBack(it) } ?: false
+                else -> focusedPackage?.takeIf { WorkspaceConfig.isPhoneApp(it) }?.let { runtime.dispatchWorkspaceBack(it) } ?: false
             }
         }
         settings.registerListener(listener)
@@ -158,7 +158,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
             failed(request)
         }
     }
-    if (!ready) {
+    if (!ready && !config.hasVisibleBuiltIn()) {
         Box(modifier, contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.workspace_need_setup), Modifier.padding(24.dp))
         }
@@ -193,7 +193,8 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                         val app = apps[layer]
                         val candidate = request?.takeIf { it.target == layer }
                         if (layer == WorkspaceConfig.DASHBOARD) VehicleDashboard(runtime, Modifier.fillMaxSize())
-                        else if (app != null) {
+                        else if (layer == WorkspaceConfig.GUIDANCE) WorkspaceGuidancePane(runtime.ui, Modifier.fillMaxSize())
+                        else if (app != null && WorkspaceConfig.mayShowPhoneApp(layer, ready)) {
                             // Distinct Shizuku tags shield a replacement from a late old release.
                             val helperKey = remember { "workspace:$layer:${java.util.UUID.randomUUID()}" }
                             val shown = standaloneDisplay(settings.standaloneDrivingRules[app.packageName],
@@ -217,7 +218,12 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                             Modifier.fillMaxSize().carClickable(RectangleShape, enabled = canEdit) { openPicker(slot) },
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text(stringResource(if (canEdit) R.string.workspace_tap_choose else R.string.workspace_empty),
+                            val message = when {
+                                !ready && WorkspaceConfig.isPhoneApp(layer) -> R.string.workspace_phone_app_unavailable
+                                canEdit -> R.string.workspace_tap_choose
+                                else -> R.string.workspace_empty
+                            }
+                            Text(stringResource(message),
                                 Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
