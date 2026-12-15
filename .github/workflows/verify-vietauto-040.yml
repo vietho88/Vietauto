@@ -42,3 +42,13 @@ jobs:
       - name: Run checks and compile debug APK
         working-directory: VietAuto
         run: bash ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleDebug
+      - name: Build unsigned release
+        working-directory: VietAuto
+        run: bash ./gradlew --no-daemon :app:assembleRelease
+      - name: Save unsigned release for local signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: vietauto-0.4.0-unsigned
+          path: VietAuto/app/build/outputs/apk/release/*.apk
+          retention-days: 1
+          if-no-files-found: error
