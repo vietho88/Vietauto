@@ -1,0 +1,54 @@
+name: Verify VietAuto Settings screen-off refresh trial
+on:
+  push:
+    branches: [vietauto-settings-screen-off-check]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: Install Android SDK
+        shell: bash
+        run: |
+          sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$RUNNER_TEMP/android-sdk}}"
+          mkdir -p "$sdk"
+          manager="$(command -v sdkmanager || true)"
+          if [[ -z "$manager" ]]; then
+            manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          fi
+          if [[ ! -x "$manager" ]]; then
+            zip="$RUNNER_TEMP/android-commandline.zip"
+            curl --fail --retry 2 --location 'https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip' --output "$zip"
+            echo "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  $zip" | sha256sum -c -
+            unzip -q "$zip" -d "$RUNNER_TEMP/android-commandline"
+            mkdir -p "$sdk/cmdline-tools"
+            mv "$RUNNER_TEMP/android-commandline/cmdline-tools" "$sdk/cmdline-tools/vietauto"
+            manager="$sdk/cmdline-tools/vietauto/bin/sdkmanager"
+          fi
+          set +o pipefail
+          yes | "$manager" --sdk_root="$sdk" --licenses >/dev/null
+          set -o pipefail
+          "$manager" --sdk_root="$sdk" 'platforms;android-37.0' 'build-tools;37.0.0'
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+      - name: Run checks and compile debug APK
+        working-directory: VietAuto
+        run: bash ./gradlew --no-daemon -Pvietauto.settingsOffTrial=true :aap:test :app:testDebugUnitTest :app:assembleDebug
+      - name: Build unsigned release
+        working-directory: VietAuto
+        run: bash ./gradlew --no-daemon -Pvietauto.settingsOffTrial=true :app:assembleRelease
+      - name: Save unsigned release for local signing
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: vietauto-settings-screen-off-trial-unsigned
+          path: VietAuto/app/build/outputs/apk/release/*.apk
+          retention-days: 7
+          if-no-files-found: error

@@ -31,6 +31,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import net.prototux.aare.diagnostics.PhoneDisplayBreadcrumbs
+import net.prototux.aare.diagnostics.ProjectionOffSample
 import net.prototux.aare.ui.car.CarCursors
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.CarKnobCapture
@@ -64,14 +65,24 @@ class ProjectionDisplay(
     }
 
     /** Must be called on the main thread. */
-    fun show() {
+    fun show() = show(progressWhileFocused = null)
+
+    internal fun show(
+        progressWhileFocused: (() -> ProjectionOffSample?)?,
+        onRealScreenOff: (() -> Unit)? = null,
+    ) {
         val p = CarPresentation(context, display.display, content)
         p.show()
         presentation = p
         phoneDisplayBreadcrumbs?.stop()
         phoneDisplayBreadcrumbs = context.getSystemService(DisplayManager::class.java)?.let {
-            PhoneDisplayBreadcrumbs(it, main).also(PhoneDisplayBreadcrumbs::start)
+            PhoneDisplayBreadcrumbs(it, main, progressWhileFocused, onRealScreenOff).also(PhoneDisplayBreadcrumbs::start)
         }
+    }
+
+    /** Stops an unfinished diagnostic interval if the head unit took back its screen. Main thread. */
+    fun cancelPhoneFrameSample() {
+        phoneDisplayBreadcrumbs?.cancelFrameSample()
     }
 
     /** Swaps the target surface (e.g. after the encoder restarted). */
@@ -81,9 +92,15 @@ class ProjectionDisplay(
 
     /** Forces a redraw of the presentation window so a new buffer is produced for the encoder. */
     fun invalidate() {
-        main.post {
-            presentation?.window?.decorView?.invalidate()
-        }
+        main.post { presentation?.window?.decorView?.invalidate() }
+    }
+
+    /** Main thread. Avoids queuing a test redraw past its already-checked route/focus. */
+    internal fun invalidatePresentationNow(): Boolean {
+        val decor = presentation?.window?.decorView ?: return false
+        if (!decor.isAttachedToWindow) return false
+        decor.invalidate()
+        return true
     }
 
     fun dispatchTouch(event: MotionEvent) {

@@ -1,9 +1,9 @@
 {
-  "version": "0.4.2",
-  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.4.2",
-  "notes": "- Thay dòng “Ứng dụng điện thoại” bằng nút ⋯ ở góc trên mỗi ô. Bấm nút để chọn ứng dụng thay thế; dock dưới vẫn dùng được.\n- Mục **Cài đặt → Báo lỗi** ghi thêm trạng thái bật, tắt và Always On Display của màn điện thoại trong phiên chiếu. Không tự gửi nhật ký.\n\nLỗi hai ô đen khi màn điện thoại tắt chưa được sửa trong bản này. Không thay đổi giới hạn video khi xe chạy. APK dùng cùng mã ứng dụng và chứng chỉ ký với 0.4.1; không cần gỡ bản cũ. Đã kiểm thử trên CI, chưa thử lại trên VF6 thật.\n",
-  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.4.2/VietAuto-VF6-0.4.2.apk",
-  "name": "VietAuto-VF6-0.4.2.apk",
-  "size": 18987504,
-  "sha256": "ef5758db9e577fd17e8fcb968a5495f12b0d5a6d6d25ce2c0132a3ed168c718c"
+  "version": "0.4.3",
+  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.4.3",
+  "notes": "- Thử khắc phục màn VF6 đen khi tắt màn điện thoại: VietAuto yêu cầu làm mới hình một lần nếu đang mở trang **Cài đặt VietAuto** và phiên chiếu ổn định.\n- **Cài đặt → Báo lỗi** ghi riêng việc bộ mã hóa xuất khung, điện thoại gửi dữ liệu và xe phản hồi. Nhật ký không thu ảnh màn hình và không tự gửi.\n\nĐã qua kiểm thử tự động, chưa xác nhận hết đen trên VF6 thực tế. Không thay đổi hiển thị của hai ô ứng dụng, YouTube hay giới hạn video khi xe chạy. APK dùng cùng mã ứng dụng và chứng chỉ ký với 0.4.2 nên có thể cài đè.\n",
+  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.4.3/VietAuto-VF6-0.4.3.apk",
+  "name": "VietAuto-VF6-0.4.3.apk",
+  "size": 19003888,
+  "sha256": "9d95355d085ca2096c980d2398bc39d299b080d7ed5741573623fa76bc541df3"
 }

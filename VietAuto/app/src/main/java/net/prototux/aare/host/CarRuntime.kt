@@ -11,6 +11,7 @@ import android.location.Location
 import android.media.projection.MediaProjection
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import android.util.Log
@@ -51,7 +52,9 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import net.prototux.aare.ui.theme.OverMap
+import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
+import net.prototux.aare.diagnostics.SettingsOffTrial
 import net.prototux.aare.R
 import net.prototux.aare.Settings
 import net.prototux.aare.car.Calls
@@ -1333,9 +1336,37 @@ class CarRuntime(
 
     // ------------------------------------------------------------------ UI
 
+    private var settingsOffTrialStableSince: Long? = null
+
+    private fun ownSettingsTrialState(): SettingsOffTrial {
+        val entry = ui.app(SETTINGS_ID)
+        return SettingsOffTrial(
+            exactOwnSettings = ui.screen == CarScreen.App(SETTINGS_ID) &&
+                entry?.kind == CarAppKind.SETTINGS && entry.packageName == context.packageName,
+            split = ui.secondaryAppId != null,
+            assistant = ui.listening || ui.assistantAppId != null || ui.assistantStandalonePkg != null || ui.phoneAssistant != null,
+            fullScreenMedia = media.fullScreen,
+            shellOverlay = ui.editingLayout || ui.layoutPickerOpen || ui.call != null || ui.notices.isNotEmpty(),
+        )
+    }
+
+    /** Main thread. Rechecks the live route in addition to waiting for the settled composition. */
+    internal fun allowsOwnSettingsOffTrial(nowMs: Long, projectionStable: Boolean, calibration: Boolean, alreadyRequested: Boolean): Boolean =
+        ownSettingsTrialState().shouldRequest(settingsOffTrialStableSince, nowMs, projectionStable, calibration, alreadyRequested)
+
+    @Composable
+    private fun TrackOwnSettingsOffTrial() {
+        val onlySettings = ownSettingsTrialState().ownSettingsOnly
+        DisposableEffect(onlySettings) {
+            settingsOffTrialStableSince = if (onlySettings) SystemClock.uptimeMillis() else null
+            onDispose { settingsOffTrialStableSince = null }
+        }
+    }
+
     /** The whole car screen. */
     @Composable
     fun Root(modifier: Modifier = Modifier) {
+        if (BuildConfig.SETTINGS_OFF_TRIAL) TrackOwnSettingsOffTrial()
         val mediaApps by media.apps.collectAsState()
         // Ambient, not reset by a nested CarTheme (the dark-bar rail calls it again): see LocalCarControlScale.
         val baseDensity = LocalDensity.current
