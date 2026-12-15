@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">VietAuto VF6</string>
+    <string name="setup_tagline">Không gian ứng dụng trên màn hình xe</string>
+    <string name="common_back">Quay lại</string>
+    <string name="common_cancel">Hủy</string>
+    <string name="common_close">Đóng</string>
+    <string name="common_loading">Đang tải</string>
+    <string name="setup_page_car_screen_title">Giao diện bảng lái</string>
+    <string name="setup_page_car_screen_subtitle">Màu sắc, thanh dock và hình nền</string>
+    <string name="setup_page_apps_title">Ứng dụng</string>
+    <string name="setup_page_apps_subtitle">Chọn ứng dụng xuất hiện trên xe</string>
+    <string name="setup_page_connection_title">Kết nối xe</string>
+    <string name="setup_page_connection_subtitle">USB, Wi-Fi và chất lượng hình ảnh</string>
+    <string name="setup_page_advanced_title">Nâng cao</string>
+    <string name="setup_page_advanced_subtitle">Chứng chỉ, thiết bị và nhật ký kết nối</string>
+    <string name="standalone_section_title">Màn hình xe &amp; ứng dụng</string>
+    <string name="standalone_section_warning">Ứng dụng điện thoại chạy qua Shizuku. Khả năng hiển thị phụ thuộc từng ứng dụng và điện thoại. Video sử dụng khi xe đỗ.</string>
+    <string name="standalone_toggle_title">Mở ứng dụng điện thoại trên xe</string>
+    <string name="standalone_toggle_subtitle">Bật để chọn bố cục và ứng dụng cho từng ô.</string>
+    <string name="standalone_keep_awake_title">Giữ điện thoại thức khi chạy ứng dụng</string>
+    <string name="standalone_keep_awake_subtitle">Dùng nếu màn hình ảo bị dừng khi điện thoại tắt màn hình; tiêu thụ thêm pin.</string>
+    <string name="standalone_need_root">Khởi động Shizuku và cấp quyền cho VietAuto trong phần Âm thanh, sau đó quay lại.</string>
+    <string name="standalone_not_native">Ứng dụng điện thoại</string>
+    <string name="standalone_starting">Đang mở ứng dụng…</string>
+    <string name="standalone_failed_no_helper">Không mở được %1$s: chưa có quyền Shizuku</string>
+    <string name="standalone_failed_no_display">Không tạo được màn hình cho %1$s</string>
+    <string name="standalone_failed_not_started">%1$s chưa khởi động được</string>
+    <string name="standalone_paused_driving">Tạm dừng hình ảnh khi xe di chuyển.</string>
+    <string name="standalone_audio_only_driving">Đang phát âm thanh. Hình ảnh ẩn khi xe di chuyển.</string>
+    <string name="standalone_rule_title">Khi xe di chuyển</string>
+    <string name="standalone_rule_parked">Chỉ khi đỗ xe</string>
+    <string name="standalone_rule_audio">Chỉ âm thanh</string>
+    <string name="standalone_rule_navigation">Dẫn đường</string>
+    <string name="setup_app_list_loading">Đang đọc ứng dụng trong điện thoại…</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_update_title">Cập nhật VietAuto</string>
+    <string name="app_update_subtitle">Bản mới từ GitHub của bạn</string>
+    <string name="app_update_installed">Phiên bản đang dùng: %1$s</string>
+    <string name="app_update_automatic">Tự kiểm tra bản mới</string>
+    <string name="app_update_check">Kiểm tra cập nhật</string>
+    <string name="app_update_checking">Đang kiểm tra…</string>
+    <string name="app_update_found">Có phiên bản %1$s</string>
+    <string name="app_update_latest">Bạn đang dùng phiên bản mới nhất.</string>
+    <string name="app_update_download">Tải bản cập nhật</string>
+    <string name="app_update_install">Cài bản cập nhật</string>
+    <string name="app_update_allow_install">Cho phép VietAuto cài cập nhật</string>
+    <string name="app_update_disconnect">Ngắt kết nối xe trước khi tải hoặc cài cập nhật.</string>
+    <string name="app_update_size">Dung lượng: %1$s MB</string>
+    <string name="app_update_progress">Đang tải: %1$d%%</string>
+</resources>

@@ -1,0 +1,76 @@
+name: Publish VietAuto APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'Version, for example 0.3.0'
+        required: true
+      version_code:
+        description: 'Integer greater than the installed versionCode (current: 2)'
+        required: true
+      release_notes:
+        description: 'Notes displayed inside VietAuto'
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-vietauto
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'vietho88/Vietauto'
+    runs-on: ubuntu-latest
+    env:
+      VERSION_NAME: ${{ inputs.version_name }}
+      VERSION_CODE: ${{ inputs.version_code }}
+      RELEASE_NOTES: ${{ inputs.release_notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c
+      - name: Validate version inputs
+        run: |
+          python3 - <<'PY'
+          import os, re
+          assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', os.environ['VERSION_NAME']), 'Invalid version'
+          assert os.environ['VERSION_CODE'].isdigit() and int(os.environ['VERSION_CODE']) > 2, 'Invalid versionCode'
+          PY
+      - name: Prepare signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.VIETAUTO_KEYSTORE_BASE64 }}
+        run: |
+          python3 - <<'PY'
+          import os, base64
+          from pathlib import Path
+          value = os.environ.get('KEYSTORE_BASE64', '')
+          assert value, 'Configure VIETAUTO_KEYSTORE_BASE64 before publishing'
+          Path(os.environ['RUNNER_TEMP'], 'vietauto.keystore').write_bytes(base64.b64decode(value, validate=True))
+          PY
+      - name: Install Android SDK
+        run: sdkmanager 'platforms;android-37.0' 'build-tools;37.0.0'
+      - name: Test and build signed APK
+        working-directory: VietAuto
+        env:
+          AARE_KEYSTORE: ${{ runner.temp }}/vietauto.keystore
+          AARE_KEYSTORE_PASSWORD: ${{ secrets.VIETAUTO_KEYSTORE_PASSWORD }}
+          AARE_KEY_ALIAS: ${{ secrets.VIETAUTO_KEY_ALIAS }}
+          AARE_KEY_PASSWORD: ${{ secrets.VIETAUTO_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease "-PversionName=$VERSION_NAME-vf6" "-PversionCode=$VERSION_CODE"
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release-artifacts
+          cp VietAuto/app/build/outputs/apk/release/app-release.apk "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk"
+          printf '%s\n' "$RELEASE_NOTES" > release-artifacts/notes.md
+          sha256sum "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk" > release-artifacts/SHA256SUMS.txt
+          gh release create "v$VERSION_NAME" "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk" release-artifacts/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --title "VietAuto VF6 $VERSION_NAME" --notes-file release-artifacts/notes.md

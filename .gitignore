@@ -1,0 +1,8 @@
+.toolchain/
+.publish/
+upstream-import/
+**/.gradle/
+**/build/
+**/local.properties
+dist/
+docs/research/

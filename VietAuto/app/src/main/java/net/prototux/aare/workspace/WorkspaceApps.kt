@@ -1,0 +1,17 @@
+package net.prototux.aare.workspace
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.graphics.drawable.toBitmap
+
+/** Launcher activities, not just apps already added to the car allow-list. Local device data only. */
+fun queryWorkspaceApps(context: Context): List<WorkspaceApp> {
+    val pm = context.packageManager
+    val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    return pm.queryIntentActivities(intent, 0).mapNotNull { it.activityInfo?.packageName }
+        .filter { it != context.packageName }.distinct().mapNotNull { pkg ->
+            val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return@mapNotNull null
+            WorkspaceApp(pkg, pm.getApplicationLabel(info).toString(),
+                runCatching { pm.getApplicationIcon(info).toBitmap(64, 64) }.getOrNull())
+        }.sortedBy { it.label.lowercase() }
+}
