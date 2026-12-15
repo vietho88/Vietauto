@@ -60,10 +60,11 @@ internal fun WorkspaceGuidancePane(state: CarUiState, modifier: Modifier) {
 
     BoxWithConstraints(modifier.padding(12.dp), contentAlignment = Alignment.Center) {
         val compact = maxHeight < 140.dp || maxWidth < 180.dp
+        val showIcon = maxHeight >= 85.dp
         val colors = MaterialTheme.colorScheme
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 8.dp, Alignment.CenterVertically)) {
-            if (maxHeight >= 85.dp) Icon(current?.maneuver?.let(::maneuverVector) ?: Icons.Rounded.Route,
+            if (showIcon) Icon(current?.maneuver?.let(::maneuverVector) ?: Icons.Rounded.Route,
                 contentDescription = null, modifier = Modifier.size(if (compact) 24.dp else 44.dp),
                 tint = if (current == null) colors.onSurfaceVariant else colors.primary)
             if (current == null) {
