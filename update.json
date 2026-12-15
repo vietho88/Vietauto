@@ -1,9 +1,9 @@
 {
-  "version": "0.4.3",
-  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.4.3",
-  "notes": "- Thử khắc phục màn VF6 đen khi tắt màn điện thoại: VietAuto yêu cầu làm mới hình một lần nếu đang mở trang **Cài đặt VietAuto** và phiên chiếu ổn định.\n- **Cài đặt → Báo lỗi** ghi riêng việc bộ mã hóa xuất khung, điện thoại gửi dữ liệu và xe phản hồi. Nhật ký không thu ảnh màn hình và không tự gửi.\n\nĐã qua kiểm thử tự động, chưa xác nhận hết đen trên VF6 thực tế. Không thay đổi hiển thị của hai ô ứng dụng, YouTube hay giới hạn video khi xe chạy. APK dùng cùng mã ứng dụng và chứng chỉ ký với 0.4.2 nên có thể cài đè.\n",
-  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.4.3/VietAuto-VF6-0.4.3.apk",
-  "name": "VietAuto-VF6-0.4.3.apk",
-  "size": 19003888,
-  "sha256": "9d95355d085ca2096c980d2398bc39d299b080d7ed5741573623fa76bc541df3"
+  "version": "0.4.4",
+  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.4.4",
+  "notes": "- Báo trạng thái kết nối và Shizuku rõ hơn. Dashboard và những ô đang chạy vẫn được giữ; hướng dẫn hiện tại ô gặp lỗi, nút mở Shizuku nằm trên điện thoại.\n- Lưu ứng dụng và tỷ lệ các ô cho **Đi làm** và **Đi xa**, rồi mở từ dock. VietAuto giữ bố cục cũ nếu ứng dụng trong mẫu mới không mở được.\n- **Cài đặt → Báo lỗi** có nhật ký sự cố tùy chọn: tối đa khoảng 20 giây trước và sau khi mất kết nối hoặc mất ô hiển thị. Chỉ lưu sự kiện kỹ thuật đã lọc; xem trước rồi mới sao chép hoặc chia sẻ. Mặc định tắt, không tự gửi.\n\nKhông phải bản vá lỗi màn đen khi tắt màn điện thoại trên Android 17. Chưa kiểm thử trên VF6 thực tế.\n",
+  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.4.4/VietAuto-VF6-0.4.4.apk",
+  "name": "VietAuto-VF6-0.4.4.apk",
+  "size": 19040752,
+  "sha256": "3408bfbc52a60a1e4d5cba1fada35933d0dbab74a9fae8326aebac28764ae56b"
 }
