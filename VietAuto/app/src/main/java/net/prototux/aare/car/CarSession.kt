@@ -73,6 +73,7 @@ import net.prototux.aare.aap.channels.VideoChannel
 import net.prototux.aare.aap.channels.WifiProjectionChannel
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
+import net.prototux.aare.diagnostics.ProjectionOffSample
 import net.prototux.aare.diagnostics.SupportEvent
 import net.prototux.aare.diagnostics.SupportLog
 import net.prototux.aare.KnownHeadUnits
@@ -941,7 +942,12 @@ class CarSession(
             }
         }
         display = pd
-        pd.show { emittedFrames.get().takeIf { !closed && encoder === enc && ch.focused } }
+        pd.show {
+            if (closed || encoder !== enc || video !== ch) null else
+                ch.projectionProgress()?.let {
+                    ProjectionOffSample(emittedFrames.get(), it.generation, it.writes, it.acks, it.ackless)
+                }
+        }
         videoWatch.frameAt(SystemClock.elapsedRealtime())
         main.removeCallbacks(stallCheck)
         main.postDelayed(stallCheck, videoWatch.stallCheckMs)

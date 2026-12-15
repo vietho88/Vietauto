@@ -27,16 +27,16 @@ internal class PhoneDisplayBreadcrumbs(
     private val displays: DisplayManager,
     private val main: Handler,
     // Main projection only. Null if not focused, torn down or replaced.
-    private val framesWhileFocused: (() -> Long?)? = null,
+    private val progressWhileFocused: (() -> ProjectionOffSample?)? = null,
 ) : DisplayManager.DisplayListener {
     private var registered = false
     private val log = PhoneDisplayPowerLog { SupportLog.record(it) }
     private val frameWindow = ProjectionOffFrameWindow()
     private val finishFrameSample = Runnable {
         // A delayed handler must not count the first frames after wake as screen-off frames.
-        val currentFrames = if (registered && isScreenOffOrSuspended(currentState()) == true)
-            framesWhileFocused?.invoke() else null
-        frameWindow.finish(currentFrames)?.let { SupportLog.record(it) }
+        val current = if (registered && isScreenOffOrSuspended(currentState()) == true)
+            progressWhileFocused?.invoke() else null
+        frameWindow.finish(current).forEach { SupportLog.record(it) }
     }
 
     fun start() {
@@ -65,10 +65,10 @@ internal class PhoneDisplayBreadcrumbs(
         // Read actual display state, not isInteractive()/ACTION_SCREEN_OFF (e.g. always-on display).
         val state = currentState()
         log.sample(state)
-        val count = framesWhileFocused ?: return
+        val progress = progressWhileFocused ?: return
         val off = isScreenOffOrSuspended(state)
         if (off != true) main.removeCallbacks(finishFrameSample)
-        if (frameWindow.observe(off, count())) main.postDelayed(finishFrameSample, 1_750L)
+        if (frameWindow.observe(off, progress())) main.postDelayed(finishFrameSample, 1_750L)
     }
 
     private fun isScreenOffOrSuspended(state: Int?): Boolean? = when (state) {

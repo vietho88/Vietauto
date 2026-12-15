@@ -31,6 +31,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -73,6 +74,7 @@ open class SessionLoopbackTest {
     @Volatile private var input: InputChannel? = null
     private val audio = mutableListOf<AudioChannel>()
     private val encoding = AtomicBoolean(false)
+    private val encodingStopped = CountDownLatch(1)
     @Volatile private var closeError: Throwable? = null
     @Volatile private var closeReason: String? = null
 
@@ -154,19 +156,61 @@ open class SessionLoopbackTest {
             focusGained.countDown()
             if (!encoding.compareAndSet(false, true)) return
             Thread {
-                var n = 0
-                while (encoding.get()) {
-                    val key = n % 30 == 0
-                    val size = if (key) 40_000 else 3_000
-                    val buf = ByteArray(10 + size)
-                    buf[10 + 4] = if (key) 0x65 else 0x41
-                    video!!.sendFrame(buf, 10, size, n * 33_333L, key) {}
-                    n++
-                    Thread.sleep(5)
+                try {
+                    var n = 0
+                    while (encoding.get()) {
+                        val key = n % 30 == 0
+                        val size = if (key) 40_000 else 3_000
+                        val buf = ByteArray(10 + size)
+                        buf[10 + 4] = if (key) 0x65 else 0x41
+                        video!!.sendFrame(buf, 10, size, n * 33_333L, key) {}
+                        n++
+                        Thread.sleep(5)
+                    }
+                } finally {
+                    encodingStopped.countDown()
                 }
             }.start()
         }
         override fun onKeyFrameNeeded() {}
+    }
+
+    @Test
+    fun projectionDiagnosticDistinguishesLocalWritesFromReceiverAcks() {
+        assertTrue(running.await(10, TimeUnit.SECONDS))
+        assertTrue(focusGained.await(5, TimeUnit.SECONDS))
+        val channel = video!!
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < deadline && channel.projectionProgress()?.let { it.writes > 2 && it.acks > 2 } != true) {
+            Thread.sleep(10)
+        }
+        val progressing = channel.projectionProgress()!!
+        assertTrue("writer finished video writes", progressing.writes > 2)
+        assertTrue("simulated car acked video", progressing.acks > 2)
+
+        encoding.set(false)
+        assertTrue(encodingStopped.await(5, TimeUnit.SECONDS))
+        val drainedDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (System.nanoTime() < drainedDeadline &&
+            channel.projectionProgress()?.let { it.writes == it.acks.toLong() && channel.pendingFrames == 0 } != true
+        ) Thread.sleep(10)
+        val beforeSilent = channel.projectionProgress()!!
+        assertEquals("wait for earlier packets before attributing new write", beforeSilent.writes, beforeSilent.acks.toLong())
+
+        hu.ackVideo = false
+        channel.sendFrame(ByteArray(18), 10, 8, 3_000_000L, true) {}
+        val writesDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+        while (System.nanoTime() < writesDeadline &&
+            channel.projectionProgress()?.let { it.writes > beforeSilent.writes } != true) Thread.sleep(10)
+        val whileSilent = channel.projectionProgress()!!
+        assertEquals(beforeSilent.generation, whileSilent.generation)
+        assertEquals("the writer sent one frame", beforeSilent.writes + 1, whileSilent.writes)
+        assertEquals("local write is observed even without an ACK", beforeSilent.acks, whileSilent.acks)
+
+        hu.requestFocusNative()
+        val nativeDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+        while (System.nanoTime() < nativeDeadline && channel.projectionProgress() != null) Thread.sleep(10)
+        assertNull("the diagnostics do not sample when the head unit has focus", channel.projectionProgress())
     }
 
     @Test

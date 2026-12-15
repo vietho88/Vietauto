@@ -31,6 +31,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import net.prototux.aare.diagnostics.PhoneDisplayBreadcrumbs
+import net.prototux.aare.diagnostics.ProjectionOffSample
 import net.prototux.aare.ui.car.CarCursors
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.CarKnobCapture
@@ -64,13 +65,15 @@ class ProjectionDisplay(
     }
 
     /** Must be called on the main thread. */
-    fun show(framesWhileFocused: (() -> Long?)? = null) {
+    fun show() = show(progressWhileFocused = null)
+
+    internal fun show(progressWhileFocused: (() -> ProjectionOffSample?)?) {
         val p = CarPresentation(context, display.display, content)
         p.show()
         presentation = p
         phoneDisplayBreadcrumbs?.stop()
         phoneDisplayBreadcrumbs = context.getSystemService(DisplayManager::class.java)?.let {
-            PhoneDisplayBreadcrumbs(it, main, framesWhileFocused).also(PhoneDisplayBreadcrumbs::start)
+            PhoneDisplayBreadcrumbs(it, main, progressWhileFocused).also(PhoneDisplayBreadcrumbs::start)
         }
     }
 

@@ -29,6 +29,7 @@ import java.util.ArrayDeque
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Common part of the phone→head unit media streams (video and audio sinks on the head unit):
@@ -390,6 +391,27 @@ class VideoChannel(
         private set
     private val sentAt = ArrayDeque<Long>()
 
+    private class LocalVideoWrites(val generation: Int) {
+        val count = AtomicLong()
+    }
+
+    /** Updated only by the single AAP writer after a successful video DATA write, not on enqueue. */
+    @Volatile private var localVideoWrites = LocalVideoWrites(-1)
+
+    /** In-memory diagnostic only. An ACK does not prove a frame was decoded or shown. */
+    data class ProjectionProgress(val generation: Int, val writes: Long, val acks: Int, val ackless: Boolean)
+
+    fun projectionProgress(): ProjectionProgress? = synchronized(startLock) {
+        if (!started || !focused) return@synchronized null
+        val writes = localVideoWrites
+        ProjectionProgress(
+            mediaSession,
+            if (writes.generation == mediaSession) writes.count.get() else 0L,
+            streamAcks,
+            ackless,
+        )
+    }
+
     override val openPriority = 0
     override val dataPriority = Priority.VIDEO
     override val dropsOverflow: Boolean get() = allowDropOverflow && session.headUnitAtLeast(6, 0)
@@ -634,8 +656,12 @@ class VideoChannel(
             val p = pending.removeFirst()
             val t = System.nanoTime()
             if (ackless) sentAt.clear() else sentAt.addLast(t)
+            val sentGeneration = mediaSession
             sendData(p.buf, p.offset, p.length, p.ptsUs, Priority.VIDEO) {
                 sendLatencyMs = (System.nanoTime() - t) / 1_000_000
+                val writes = localVideoWrites.takeIf { it.generation == sentGeneration }
+                    ?: LocalVideoWrites(sentGeneration).also { localVideoWrites = it }
+                writes.count.incrementAndGet()
                 p.recycle(p.buf)
             }
             // Layout changes applied since the last frame are confirmed behind this one.
