@@ -3,6 +3,9 @@ package net.prototux.aare
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import net.prototux.aare.workspace.WorkspaceConfig
+import net.prototux.aare.workspace.WorkspacePreset
+import net.prototux.aare.workspace.snapshot
 import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.launch.StandaloneDrivingRule
 import net.prototux.aare.launch.formatDrivingRules
@@ -17,6 +20,14 @@ class Settings(context: Context) {
     var workspace: net.prototux.aare.workspace.WorkspaceConfig
         get() = net.prototux.aare.workspace.WorkspaceConfig.parse(prefs.getString("vf6_workspace", null))
         set(value) = prefs.edit { putString("vf6_workspace", value.toJson()) }
+
+    internal fun workspacePreset(slot: WorkspacePreset): WorkspaceConfig? =
+        WorkspacePreset.read(prefs.getString(slot.key, null))
+
+    internal fun saveWorkspacePreset(slot: WorkspacePreset, value: WorkspaceConfig) {
+        val snapshot = value.snapshot()
+        if (snapshot.packages.any { it != null }) prefs.edit { putString(slot.key, snapshot.toJson()) }
+    }
 
     /** Not the Activity [Settings] may be made with, so an instance kept around does not leak it. */
     private val appContext = context.applicationContext

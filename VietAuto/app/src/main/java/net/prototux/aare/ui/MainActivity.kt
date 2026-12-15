@@ -351,6 +351,12 @@ private fun Home() {
                             PhoneTab.HOME -> {
                                 item { Header() }
                                 item { StatusCard(state) { page = Page.WORKSPACE } }
+                                item {
+                                    net.prototux.aare.workspace.WorkspaceRecoveryOnPhone(
+                                        state, standaloneEnabled = settings.standaloneApps,
+                                        onConnectionSettings = { page = Page.CONNECTION },
+                                    )
+                                }
                                 item { CertificateExpiryBanner() }
                                 item {
                                     ReadinessCard(state, refresh, showChecklist) { showChecklist = !showChecklist }

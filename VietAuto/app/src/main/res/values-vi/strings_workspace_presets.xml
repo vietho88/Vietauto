@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_preset_commute">Đi làm</string>
+    <string name="workspace_preset_trip">Đi xa</string>
+    <string name="workspace_preset_title">Bố cục một chạm</string>
+    <string name="workspace_preset_hint">Chọn ứng dụng và chỉnh tỷ lệ phía trên, rồi lưu từng bố cục. Khi đỗ xe, chạm tên bố cục ở thanh dưới để mở.</string>
+    <string name="workspace_preset_unset">Chưa lưu</string>
+    <string name="workspace_preset_save">Lưu</string>
+    <string name="workspace_preset_replace">Lưu lại</string>
+    <string name="workspace_preset_confirm">Thay “%1$s” bằng bố cục hiện tại?</string>
+    <string name="workspace_preset_empty">Trên điện thoại, vào Màn hình xe &amp; ứng dụng → Bố cục một chạm để lưu “%1$s”.</string>
+    <string name="workspace_preset_unavailable">Có ứng dụng chưa được cài hoặc chưa được phép mở trên xe. Hãy kiểm tra trên điện thoại.</string>
+    <string name="workspace_preset_starting">Đang mở bố cục… Chạm để hủy</string>
+    <string name="workspace_preset_failed">Không mở được bố cục. Đã giữ bố cục cũ.</string>
+</resources>

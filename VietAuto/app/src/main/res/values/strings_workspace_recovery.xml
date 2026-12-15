@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="workspace_recovery_app_failed">Ô này chưa mở được ứng dụng.</string>
+    <string name="workspace_recovery_apps_disabled">Ứng dụng điện thoại đang tắt trong VietAuto.</string>
+    <string name="workspace_recovery_android_version">Mở ứng dụng điện thoại trên xe cần Android 12 trở lên.</string>
+    <string name="workspace_recovery_start_shizuku">Khi đã đỗ xe, mở Shizuku trên điện thoại và nhấn Bắt đầu.</string>
+    <string name="workspace_recovery_allow_shizuku">Shizuku đang chạy nhưng VietAuto chưa được cấp quyền.</string>
+    <string name="workspace_recovery_check_shizuku">Chưa dùng được Shizuku. Kiểm tra quyền VietAuto trên điện thoại.</string>
+    <string name="workspace_recovery_link_title">Chưa kết nối với xe</string>
+    <string name="workspace_recovery_link_detail">Kiểm tra Bluetooth và Wi-Fi trên điện thoại, rồi kết nối lại với xe.</string>
+    <string name="workspace_recovery_connection_settings">Mở cài đặt kết nối</string>
+    <string name="workspace_recovery_car_connected">Xe đã kết nối · Ứng dụng điện thoại chưa sẵn sàng</string>
+    <string name="workspace_recovery_open_shizuku">Mở Shizuku</string>
+    <string name="workspace_recovery_request_permission">Cấp quyền Shizuku</string>
+    <string name="workspace_recovery_developer_settings">Mở cài đặt gỡ lỗi</string>
+    <string name="workspace_recovery_action_failed">Không mở được. Kiểm tra Shizuku đã cài và đang chạy.</string>
+    <string name="workspace_recovery_return_after_setup">Sau khi khôi phục Shizuku, mở lại trang bố cục trên xe khi đã đỗ.</string>
+</resources>

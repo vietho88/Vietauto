@@ -42,6 +42,7 @@ internal fun WorkspaceDock(
     onCount: (Int) -> Unit,
     onReset: () -> Unit,
     onChoose: (Int) -> Unit,
+    onPreset: (WorkspacePreset) -> Unit,
 ) {
     val height = 52.dp * LocalCarControlScale.current.coerceAtLeast(1f)
     Row(Modifier.fillMaxWidth().height(height).background(MaterialTheme.colorScheme.surfaceContainer)
@@ -55,7 +56,9 @@ internal fun WorkspaceDock(
         // On a narrow screen only the secondary actions scroll; Bố cục / Xong stays reachable.
         BoxWithConstraints(Modifier.weight(1f).fillMaxHeight()) {
             key(editing) {
-                val cellWidth = ((maxWidth - 4.dp * (config.panes - 1)) / config.panes).coerceAtLeast(132.dp)
+                val presetWidth = 96.dp
+                val slotSpace = maxWidth - (presetWidth + 4.dp) * WorkspacePreset.entries.size
+                val cellWidth = ((slotSpace - 4.dp * (config.panes - 1)) / config.panes).coerceAtLeast(132.dp)
                 Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)) {
@@ -70,6 +73,11 @@ internal fun WorkspaceDock(
                                 Modifier.widthIn(min = 156.dp), icon = Icons.Rounded.RestartAlt, onClick = onReset)
                         }
                     } else {
+                        for (preset in WorkspacePreset.entries) {
+                            DockButton(stringResource(preset.labelRes), Modifier.width(presetWidth)) {
+                                onPreset(preset)
+                            }
+                        }
                         repeat(config.panes) { slot ->
                             val label = when (config.packages[slot]) {
                                 WorkspaceConfig.DASHBOARD -> stringResource(R.string.workspace_dashboard)
@@ -85,6 +93,12 @@ internal fun WorkspaceDock(
         }
     }
 }
+
+internal val WorkspacePreset.labelRes: Int
+    get() = when (this) {
+        WorkspacePreset.COMMUTE -> R.string.workspace_preset_commute
+        WorkspacePreset.TRIP -> R.string.workspace_preset_trip
+    }
 
 @Composable
 private fun DockButton(

@@ -28,6 +28,7 @@ import net.prototux.aare.launch.LaunchPhase
 import net.prototux.aare.launch.StandaloneDisplay
 import net.prototux.aare.launch.standaloneDisplay
 import net.prototux.aare.privileged.Privileged
+import net.prototux.aare.ui.rememberPrivileged
 import net.prototux.aare.ui.car.CarAppEntry
 import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.StandaloneAppScreen
@@ -42,6 +43,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     val context = LocalContext.current
     var config by remember { mutableStateOf(settings.workspace) }
     var paneKeys by remember { mutableStateOf(List(4) { "slot$it" }) }
+    var presetChange by remember { mutableStateOf<WorkspacePresetChange?>(null) }
     var pending by remember { mutableStateOf<WorkspaceSwitch?>(null) }
     // Hold just the chosen metadata until CarRuntime's asynchronous allow-list refresh.
     // A provisional entry is parked-only, never classified as a navigation app.
@@ -49,8 +51,13 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     var focusedPackage by remember { mutableStateOf<String?>(null) }
     var choosing by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf(false) }
+    var standaloneEnabled by remember { mutableStateOf(settings.standaloneApps) }
+    var allowedPackages by remember { mutableStateOf(settings.standaloneAppPackages) }
     val restricted = runtime.ui.drivingRestricted
-    val ready = settings.standaloneApps && Privileged.now(context).appLauncher
+    val helper = workspaceHelperStatus(standaloneEnabled, rememberPrivileged(context))
+    val ready = helper == WorkspaceHelperStatus.READY
+    // The roster may have been queried while the helper was down.
+    LaunchedEffect(ready) { if (ready) runtime.refreshApps() }
     val canEdit = ready && !restricted
     val pickerSlot = choosing?.takeIf { canEdit && it in 0 until config.panes }
     var catalogGeneration by remember { mutableIntStateOf(0) }
@@ -70,7 +77,12 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
         if (pending != null) SupportLog.record(SupportEvent.SWITCH_CANCELLED)
         pending = null
     }
+    fun cancelPreset() {
+        if (presetChange != null) SupportLog.record(SupportEvent.SWITCH_CANCELLED)
+        presetChange = null
+    }
     fun openPicker(slot: Int) {
+        if (presetChange != null) return
         if (runtime.ui.drivingRestricted || !ready || choosing != null || slot !in 0 until config.panes) return
         cancelLaunch()
         editing = false
@@ -87,14 +99,17 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     DisposableEffect(settings, runtime) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "vf6_workspace") config = settings.workspace
+            if (key == "standalone_apps") standaloneEnabled = settings.standaloneApps
             if (key == "standalone_app_pkgs") {
                 val allowed = settings.standaloneAppPackages
+                allowedPackages = allowed
                 provisional.keys.toList().filterNot(allowed::contains).forEach { provisional.remove(it) }
                 if (pending?.target?.let { it !in allowed } == true) cancelLaunch()
             }
         }
         val back: () -> Boolean = {
             when {
+                presetChange != null -> { cancelPreset(); true }
                 choosing != null -> { dismissPicker(); true }
                 pending != null -> { cancelLaunch(); true }
                 editing -> { editing = false; true }
@@ -158,12 +173,6 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
             failed(request)
         }
     }
-    if (!ready) {
-        Box(modifier, contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.workspace_need_setup), Modifier.padding(24.dp))
-        }
-        return
-    }
     val registered = runtime.ui.apps.filter { it.kind == CarAppKind.STANDALONE }.associateBy { it.packageName }
     LaunchedEffect(registered.keys, config) {
         provisional.keys.toList().forEach { pkg ->
@@ -173,6 +182,54 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     val apps = provisional + registered
     val visibleApps = config.packages.take(config.panes).map { apps[it] }
     val staging = pending?.takeIf { it.valid(pending, config, canEdit) }
+    // Recheck both the current catalogue and the live allow-list on tap and commit.
+    // No preset is permitted to grant access to an app, even if it used to be allowed.
+    fun allowedNow() = !runtime.ui.drivingRestricted && settings.standaloneApps &&
+        Privileged.now(context).appLauncher && choosing == null && pending == null && !editing
+    fun installedNow() = runtime.ui.apps.filter { it.kind == CarAppKind.STANDALONE }.map { it.packageName }.toSet()
+    fun finishPreset(change: WorkspacePresetChange, failed: Boolean = false) {
+        if (change !== presetChange) return
+        if (!change.valid(presetChange, settings.workspace, allowedNow(), settings.standaloneAppPackages, installedNow())) {
+            cancelPreset()
+        } else if (failed) {
+            presetChange = null
+            SupportLog.record(SupportEvent.SWITCH_FAILED)
+            runtime.notice(context.getString(R.string.workspace_preset_title), context.getString(R.string.workspace_preset_failed))
+        } else if (change.ready) {
+            presetChange = null
+            paneKeys = change.paneKeys(paneKeys)
+            save(change.after)
+            SupportLog.record(SupportEvent.SWITCH_APPLIED)
+        }
+    }
+    fun openPreset(slot: WorkspacePreset) {
+        if (!allowedNow() || presetChange != null || settings.workspace != config) return
+        val target = settings.workspacePreset(slot)
+        val title = context.getString(slot.labelRes)
+        when {
+            target == null -> runtime.notice(title, context.getString(R.string.workspace_preset_empty, title))
+            !target.available(settings.standaloneAppPackages, installedNow()) ->
+                runtime.notice(title, context.getString(R.string.workspace_preset_unavailable))
+            else -> {
+                SupportLog.record(SupportEvent.SWITCH_REQUESTED)
+                val change = WorkspacePresetChange(config, target)
+                presetChange = change
+                finishPreset(change) // A built-in dashboard has no launch callback.
+            }
+        }
+    }
+    val preview = presetChange?.takeIf { it.valid(presetChange, config, canEdit, allowedPackages, registered.keys) }
+    LaunchedEffect(presetChange, preview) {
+        val change = presetChange ?: return@LaunchedEffect
+        if (preview == null) cancelPreset() else {
+            delay(WorkspaceSwitch.TIMEOUT_MS)
+            if (presetChange === change) {
+                SupportLog.record(SupportEvent.LAUNCH_TIMEOUT)
+                finishPreset(change, failed = true)
+            }
+        }
+    }
+    val shownConfig = preview?.after ?: config
     Box(modifier.background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.fillMaxSize()) {
             // An overlay handle exists only during layout editing. Normal edge taps go to the apps.
@@ -180,8 +237,9 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 else { path, weights ->
                     if (!runtime.ui.drivingRestricted && editing) save(config.resize(path, weights))
                 }
-            WorkspaceGeometry(config.tree(), Modifier.weight(1f).fillMaxWidth(), gap = 0.dp, onResize = resize, paneKeys = paneKeys) { slot, mod ->
-                val pkg = config.packages[slot]
+            WorkspaceGeometry(shownConfig.tree(), Modifier.weight(1f).fillMaxWidth(), gap = 0.dp,
+                onResize = resize, paneKeys = preview?.paneKeys(paneKeys) ?: paneKeys) { slot, mod ->
+                val pkg = shownConfig.packages[slot]
                 val touchedPackage by rememberUpdatedState(pkg)
                 val request = staging?.takeIf { it.slot == slot }
                 Box(mod.clipToBounds().background(MaterialTheme.colorScheme.surfaceContainer)
@@ -190,19 +248,36 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                     // Only the outgoing pane is disposed, and only after a successful launch.
                     val layers = request?.layers(slot) ?: listOf(pkg)
                     for (layer in layers) key(layer) {
-                        val app = apps[layer]
                         val candidate = request?.takeIf { it.target == layer }
+                        // A refresh can temporarily omit phone apps while Shizuku is unavailable.
+                        // Keep an already mounted pane at the same call site; never reconnect a
+                        // working pane or open a new helper merely to show a recovery message.
+                        val eligible = standaloneEnabled && (layer in allowedPackages || candidate != null)
+                        var mountedApp by remember(eligible) { mutableStateOf<CarAppEntry?>(null) }
+                        var launchPhase by remember(eligible) { mutableStateOf<LaunchPhase?>(null) }
+                        val app = (apps[layer] ?: mountedApp)?.takeIf { eligible }
+                        // Include already-mounted displays: a reused app will not emit STARTED again.
+                        if (preview != null && app != null) LaunchedEffect(preview, launchPhase) {
+                            when (launchPhase) {
+                                LaunchPhase.STARTED -> { preview.started(app.packageName); finishPreset(preview) }
+                                LaunchPhase.FAILED, LaunchPhase.DIED -> finishPreset(preview, failed = true)
+                                else -> Unit
+                            }
+                        }
+                        val failed = launchPhase == LaunchPhase.DIED || launchPhase == LaunchPhase.FAILED
                         if (layer == WorkspaceConfig.DASHBOARD) VehicleDashboard(runtime, Modifier.fillMaxSize())
-                        else if (app != null) {
-                            // Distinct Shizuku tags shield a replacement from a late old release.
-                            val helperKey = remember { "workspace:$layer:${java.util.UUID.randomUUID()}" }
+                        else if (app != null && WorkspaceRecoveryPolicy.mountPhonePane(helper, mountedApp != null)) {
                             val shown = standaloneDisplay(settings.standaloneDrivingRules[app.packageName],
                                 runtime.ui.drivingRestricted, app.isNavigation)
+                            // Distinct Shizuku tags shield a replacement from a late old release.
+                            val helperKey = remember { "workspace:$layer:${java.util.UUID.randomUUID()}" }
                             StandaloneAppScreen(runtime, shown != StandaloneDisplay.SHOWN, app.packageName,
                                 Modifier.fillMaxSize(), audioOnly = shown == StandaloneDisplay.AUDIO_ONLY,
                                 appId = "workspace:$layer", helperKey = helperKey,
                                 showPhoneAppLabel = false,
                                 onPhase = { phase ->
+                                    mountedApp = app
+                                    launchPhase = phase
                                     SupportLog.record(when (phase) {
                                         LaunchPhase.STARTING -> SupportEvent.LAUNCH_STARTED
                                         LaunchPhase.STARTED -> SupportEvent.LAUNCH_READY
@@ -213,6 +288,12 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                                         finish(candidate, phase == LaunchPhase.STARTED)
                                     }
                                 })
+                            // A driving restriction remains the highest-priority presentation policy.
+                            if (candidate == null && failed && !ready && shown == StandaloneDisplay.SHOWN) {
+                                WorkspacePaneRecovery(helper, Modifier.fillMaxSize())
+                            }
+                        } else if (candidate == null && !ready) {
+                            WorkspacePaneRecovery(helper, Modifier.fillMaxSize())
                         } else if (candidate == null) Box(
                             Modifier.fillMaxSize().carClickable(RectangleShape, enabled = canEdit) { openPicker(slot) },
                             contentAlignment = Alignment.Center,
@@ -223,7 +304,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                     }
                     // The overlay consumes only the corner button, not a full-width banner.
                     // The dock stays available and uses the exact same picker entry point.
-                    if (canEdit && !editing && pickerSlot == null && request == null) {
+                    if (canEdit && preview == null && !editing && pickerSlot == null && request == null) {
                         WorkspacePaneMenu(slot, Modifier.align(Alignment.TopEnd).padding(4.dp)) {
                             openPicker(slot)
                         }
@@ -239,10 +320,18 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 }
             }
             if (canEdit) WorkspaceDock(config, visibleApps, editing,
-                onEdit = { if (!runtime.ui.drivingRestricted && choosing == null) { cancelLaunch(); editing = it } },
+                onEdit = { if (!runtime.ui.drivingRestricted && choosing == null && presetChange == null) { cancelLaunch(); editing = it } },
                 onCount = { if (!runtime.ui.drivingRestricted && editing) save(config.copy(panes = it)) },
                 onReset = { if (!runtime.ui.drivingRestricted && editing) save(config.resetSizes()) },
-                onChoose = { openPicker(it) })
+                onChoose = { openPicker(it) },
+                onPreset = { openPreset(it) })
+        }
+        if (preview != null) Box(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)
+                .carClickable(RectangleShape) { if (presetChange === preview) cancelPreset() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(stringResource(R.string.workspace_preset_starting), Modifier.padding(12.dp))
         }
         // Keep surfaces mounted underneath the car picker, without creating a separate window.
         pickerSlot?.let { slot ->

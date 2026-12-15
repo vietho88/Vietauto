@@ -12,7 +12,14 @@
     <string name="support_copied">Đã sao chép báo cáo.</string>
     <string name="support_copy_failed">Không sao chép được. Hãy thử chia sẻ báo cáo.</string>
     <string name="support_clear">Xóa nhật ký</string>
-    <string name="support_clear_question">Xóa toàn bộ nhật ký báo lỗi?</string>
-    <string name="support_clear_hint">Các sự kiện đã lưu trong mục Báo lỗi, kể cả sự kiện mới sau khi mở trang, sẽ bị xóa khỏi máy. Thao tác này không thu hồi báo cáo đã gửi.</string>
+    <string name="support_clear_question">Xóa toàn bộ sự kiện gần đây?</string>
+    <string name="support_clear_hint">Nhật ký sự kiện gần đây sẽ bị xóa khỏi máy, kể cả sự kiện mới sau khi mở trang. Báo cáo sự cố không bị xóa. Thao tác này không thu hồi báo cáo đã gửi.</string>
     <string name="support_clear_failed">Chưa xóa được nhật ký. Vui lòng thử lại.</string>
+    <string name="support_incident_title">Báo cáo sự cố</string>
+    <string name="support_incident_toggle">Lưu ngữ cảnh khi mất kết nối hoặc mất ô hiển thị</string>
+    <string name="support_incident_privacy">Khi bật, ứng dụng chỉ lưu mã sự kiện trong khoảng %1$d giây trước và sau sự cố. Chỉ giữ tối đa %2$d báo cáo trong %3$d ngày, trên máy. Không lưu tên, địa chỉ mạng, vị trí hoặc nội dung màn hình. Tắt tính năng sẽ xóa các báo cáo sự cố; không có gửi tự động.</string>
+    <string name="support_incident_empty">Chưa có báo cáo sự cố. Sau khi gặp lỗi, chờ khoảng 20 giây rồi nhấn Làm mới để xem toàn bộ ngữ cảnh.</string>
+    <string name="support_incident_clear_question">Xóa toàn bộ báo cáo sự cố?</string>
+    <string name="support_incident_clear_hint">Xóa báo cáo và ngữ cảnh đang ghi trên máy. Không xóa nhật ký sự kiện gần đây hoặc thu hồi báo cáo đã chia sẻ.</string>
+    <string name="support_incident_setting_failed">Chưa lưu được cài đặt báo cáo sự cố. Vui lòng thử lại.</string>
 </resources>

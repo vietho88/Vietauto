@@ -8,8 +8,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -24,15 +22,32 @@ data class WorkspaceApp(val pkg: String, val label: String, val icon: android.gr
 @Composable
 fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage: (String) -> Unit) {
     var config by remember { mutableStateOf(settings.workspace) }
+    var allowed by remember { mutableStateOf(settings.standaloneAppPackages) }
+    val presets = remember(settings) { mutableStateMapOf<WorkspacePreset, WorkspaceConfig?>().apply {
+        WorkspacePreset.entries.forEach { put(it, settings.workspacePreset(it)) }
+    } }
+    var replacing by remember { mutableStateOf<WorkspacePreset?>(null) }
     DisposableEffect(settings) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "vf6_workspace") config = settings.workspace
+            if (key == "vf6_workspace") {
+                config = settings.workspace
+                replacing = null
+            }
+            if (key == "standalone_app_pkgs") allowed = settings.standaloneAppPackages
+            WorkspacePreset.entries.firstOrNull { it.key == key }?.let { presets[it] = settings.workspacePreset(it) }
         }
         settings.registerListener(listener)
         onDispose { settings.unregisterListener(listener) }
     }
     var choosing by remember { mutableStateOf<Int?>(null) }
     val selectable = listOf(WorkspaceApp(WorkspaceConfig.DASHBOARD, stringResource(R.string.workspace_dashboard))) + apps
+    val installed = apps.mapTo(mutableSetOf()) { it.pkg }
+    val canSave = config.available(allowed, installed)
+    fun savePreset(slot: WorkspacePreset) {
+        if (config == settings.workspace && config.available(settings.standaloneAppPackages, installed))
+            settings.saveWorkspacePreset(slot, config)
+        replacing = null
+    }
     fun save(next: WorkspaceConfig) { config = next.normalized(); settings.workspace = config }
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.workspace_title), style = MaterialTheme.typography.titleMedium)
@@ -81,6 +96,44 @@ fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage
                 Text(stringResource(R.string.workspace_slot_label, slot + 1, label))
             }
         }
+        HorizontalDivider()
+        Text(stringResource(R.string.workspace_preset_title), style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.workspace_preset_hint), style = MaterialTheme.typography.bodySmall)
+        if (!canSave && config.packages.take(config.panes).any { it != null }) {
+            Text(stringResource(R.string.workspace_preset_unavailable), style = MaterialTheme.typography.bodySmall)
+        }
+        for (slot in WorkspacePreset.entries) {
+            val preset = presets[slot]
+            val empty = stringResource(R.string.workspace_empty)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (preset != null) {
+                    WorkspaceGeometry(preset.tree(), Modifier.size(64.dp, 44.dp), gap = 2.dp) { i, mod ->
+                        Box(mod.background(if (preset.packages[i] == null) MaterialTheme.colorScheme.surfaceVariant
+                            else MaterialTheme.colorScheme.primary, RoundedCornerShape(3.dp)))
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(slot.labelRes), style = MaterialTheme.typography.labelLarge)
+                    Text(preset?.packages?.take(preset.panes)?.joinToString(" · ") { pkg ->
+                        selectable.firstOrNull { it.pkg == pkg }?.label ?: pkg ?: empty
+                    } ?: stringResource(R.string.workspace_preset_unset), style = MaterialTheme.typography.bodySmall)
+                }
+                OutlinedButton(enabled = canSave, onClick = {
+                    if (preset == null) savePreset(slot) else replacing = slot
+                }) {
+                    Text(stringResource(if (preset == null) R.string.workspace_preset_save else R.string.workspace_preset_replace))
+                }
+            }
+        }
+    }
+    replacing?.let { slot ->
+        AlertDialog(onDismissRequest = { replacing = null },
+            title = { Text(stringResource(R.string.workspace_preset_confirm, stringResource(slot.labelRes))) },
+            confirmButton = { TextButton(enabled = canSave, onClick = { savePreset(slot) }) {
+                Text(stringResource(R.string.workspace_preset_replace))
+            } },
+            dismissButton = { TextButton(onClick = { replacing = null }) { Text(stringResource(android.R.string.cancel)) } })
     }
     choosing?.let { slot -> WorkspaceAppPicker(slot, apps, onPick = { pkg ->
         if (pkg != null && pkg != WorkspaceConfig.DASHBOARD) onSelectPackage(pkg)
