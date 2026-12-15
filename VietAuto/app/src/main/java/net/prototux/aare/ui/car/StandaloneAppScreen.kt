@@ -82,6 +82,8 @@ internal fun StandaloneAppScreen(
     helperKey: String = AppLauncher.appKey(packageName),
     /** When staging a workspace change, only promote the new pane once its own display started. */
     onPhase: ((LaunchPhase) -> Unit)? = null,
+    /** The workspace supplies its own compact controls instead of this banner. */
+    showPhoneAppLabel: Boolean = true,
 ) {
     val context = LocalContext.current
     val model = remember(packageName) { LaunchModel() }
@@ -146,14 +148,16 @@ internal fun StandaloneAppScreen(
                     start = { helper, surface, w, h -> helper.keyboardInCar(!runtime.ui.drivingRestricted); helper.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake) },
                     resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly)
             }
-            // A quiet reminder that this isn't an Android Auto app.
-            Text(
-                stringResource(R.string.standalone_not_native),
-                style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f),
-                textAlign = TextAlign.Center,
-                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 3.dp),
-            )
+            if (showPhoneAppLabel) {
+                // A quiet reminder that this isn't an Android Auto app.
+                Text(
+                    stringResource(R.string.standalone_not_native),
+                    style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.7f),
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 12.dp, vertical = 3.dp),
+                )
+            }
             when (model.phase) {
                 LaunchPhase.DIED -> NotRunning(R.string.carapp_error_stopped, packageName)
                 LaunchPhase.FAILED -> NotRunning(failureText(model.failure), packageName)

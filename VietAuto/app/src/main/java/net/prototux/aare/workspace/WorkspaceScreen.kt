@@ -3,6 +3,10 @@ package net.prototux.aare.workspace
 import android.content.SharedPreferences
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -29,6 +33,7 @@ import net.prototux.aare.ui.car.CarAppKind
 import net.prototux.aare.ui.car.StandaloneAppScreen
 import net.prototux.aare.ui.car.carClickable
 import net.prototux.aare.ui.car.onTouched
+import net.prototux.aare.ui.theme.LocalCarControlScale
 
 /** Independent virtual display and Shizuku helper for each selected package; no phone mirroring. */
 @Composable
@@ -196,6 +201,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                             StandaloneAppScreen(runtime, shown != StandaloneDisplay.SHOWN, app.packageName,
                                 Modifier.fillMaxSize(), audioOnly = shown == StandaloneDisplay.AUDIO_ONLY,
                                 appId = "workspace:$layer", helperKey = helperKey,
+                                showPhoneAppLabel = false,
                                 onPhase = { phase ->
                                     SupportLog.record(when (phase) {
                                         LaunchPhase.STARTING -> SupportEvent.LAUNCH_STARTED
@@ -213,6 +219,13 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                         ) {
                             Text(stringResource(if (canEdit) R.string.workspace_tap_choose else R.string.workspace_empty),
                                 Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                        }
+                    }
+                    // The overlay consumes only the corner button, not a full-width banner.
+                    // The dock stays available and uses the exact same picker entry point.
+                    if (canEdit && !editing && pickerSlot == null && request == null) {
+                        WorkspacePaneMenu(slot, Modifier.align(Alignment.TopEnd).padding(4.dp)) {
+                            openPicker(slot)
                         }
                     }
                     // No partial touches to the old or the new app during handover.
@@ -261,6 +274,23 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 }
             }, onDismiss = { dismissPicker() }, loading = catalog == null, error = catalog?.isFailure == true,
                 retry = { catalogGeneration++ })
+        }
+    }
+}
+
+/** A small visible chip on a car-sized focus/touch target. */
+@Composable
+private fun WorkspacePaneMenu(slot: Int, modifier: Modifier, onClick: () -> Unit) {
+    val scale = LocalCarControlScale.current.coerceAtLeast(1f)
+    val colors = MaterialTheme.colorScheme
+    val description = stringResource(R.string.workspace_slot_label, slot + 1, stringResource(R.string.workspace_change_app))
+    Box(
+        modifier.size(48.dp * scale).carClickable(CircleShape, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.size(34.dp * scale).background(colors.surfaceContainerHigh, CircleShape),
+            contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.MoreVert, description, Modifier.size(24.dp * scale), tint = colors.onSurface)
         }
     }
 }

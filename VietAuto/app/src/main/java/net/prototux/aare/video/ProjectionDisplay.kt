@@ -30,6 +30,7 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import net.prototux.aare.diagnostics.PhoneDisplayBreadcrumbs
 import net.prototux.aare.ui.car.CarCursors
 import net.prototux.aare.ui.car.CarFocusVisibility
 import net.prototux.aare.ui.car.CarKnobCapture
@@ -52,6 +53,7 @@ class ProjectionDisplay(
     private val main = Handler(Looper.getMainLooper())
     private val display: VirtualDisplay
     private var presentation: CarPresentation? = null
+    private var phoneDisplayBreadcrumbs: PhoneDisplayBreadcrumbs? = null
 
     init {
         val dm = context.getSystemService(DisplayManager::class.java)
@@ -66,6 +68,10 @@ class ProjectionDisplay(
         val p = CarPresentation(context, display.display, content)
         p.show()
         presentation = p
+        phoneDisplayBreadcrumbs?.stop()
+        phoneDisplayBreadcrumbs = context.getSystemService(DisplayManager::class.java)?.let {
+            PhoneDisplayBreadcrumbs(it, main).also(PhoneDisplayBreadcrumbs::start)
+        }
     }
 
     /** Swaps the target surface (e.g. after the encoder restarted). */
@@ -143,6 +149,8 @@ class ProjectionDisplay(
 
     fun release() {
         main.post {
+            phoneDisplayBreadcrumbs?.stop()
+            phoneDisplayBreadcrumbs = null
             presentation?.dismissSafely()
             presentation = null
             display.release()
