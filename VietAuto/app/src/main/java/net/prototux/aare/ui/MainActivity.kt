@@ -20,6 +20,7 @@ import android.provider.Settings as AndroidSettings
 import android.view.KeyEvent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -35,7 +36,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,9 +49,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -91,6 +93,11 @@ import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -121,12 +128,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -193,7 +202,6 @@ import net.prototux.aare.ui.car.railGapDp
 import net.prototux.aare.ui.car.styleSwatch
 import net.prototux.aare.ui.car.withKey
 import net.prototux.aare.ui.theme.CarTextSize
-import net.prototux.aare.ui.theme.PhoneTheme
 import rikka.shizuku.Shizuku
 
 /** The phone side: what's connected, what's set up, and the settings. */
@@ -210,10 +218,13 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         super.onCreate(savedInstanceState)
         applyDebugExtras(intent)
-        setContent { PhoneTheme(dark = isSystemInDarkTheme()) { Surface(Modifier.fillMaxSize()) { Home() } } }
+        setContent { MaterialTheme(colorScheme = VietAutoPhoneColors) { Surface(Modifier.fillMaxSize()) { Home() } } }
     }
 
     // singleTask: when AARE is already open, ./headunit.sh's intent arrives here.
@@ -252,6 +263,52 @@ private enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: Image
     VISUALS(R.string.visuals_title, R.string.visualizer_toggle_subtitle, Icons.Rounded.GraphicEq, parent = AUDIO),
 }
 
+private val VietAutoPhoneColors = darkColorScheme(
+    primary = Color(0xFFA9BDFF), onPrimary = Color(0xFF152955),
+    primaryContainer = Color(0xFF28458F), onPrimaryContainer = Color(0xFFE3EBFF),
+    background = Color(0xFF0E111A), onBackground = Color(0xFFF0F2FC),
+    surface = Color(0xFF0E111A), onSurface = Color(0xFFF0F2FC),
+    surfaceContainer = Color(0xFF192030), surfaceContainerHigh = Color(0xFF222A3D),
+    onSurfaceVariant = Color(0xFFB8C0D3), outlineVariant = Color(0xFF2C354B),
+)
+
+private enum class PhoneTab(val title: Int, val icon: ImageVector) {
+    HOME(R.string.phone_tab_home, Icons.Rounded.Home),
+    CAR(R.string.phone_tab_car, Icons.Rounded.DirectionsCar),
+    SETTINGS(R.string.phone_tab_settings, Icons.Rounded.Tune),
+}
+
+@Composable
+private fun PageGroup(pages: List<Page>, open: (Page) -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
+        pages.forEachIndexed { index, page ->
+            if (index > 0) HorizontalDivider(
+                modifier = Modifier.padding(start = 70.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            CategoryRow(page) { open(page) }
+        }
+    }
+}
+
+@Composable
+private fun PhoneNavigation(tab: PhoneTab, select: (PhoneTab) -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+        PhoneTab.entries.forEach { target ->
+            NavigationBarItem(
+                selected = tab == target, onClick = { select(target) },
+                icon = { Icon(target.icon, contentDescription = null) },
+                label = { Text(stringResource(target.title)) },
+                colors = NavigationBarItemDefaults.colors(
+                    indicatorColor = Color(0xFF2C4DAA),
+                    selectedIconColor = Color.White,
+                    selectedTextColor = Color(0xFFF8D18B),
+                ),
+            )
+        }
+    }
+}
+
 @Composable
 private fun Home() {
     val ctx = LocalContext.current
@@ -259,6 +316,8 @@ private fun Home() {
     val certs = remember { CertificateStore(ctx) }
     val state by ProjectionService.state.collectAsState()
     var refresh by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(PhoneTab.HOME) }
+    var showChecklist by rememberSaveable { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf<Page?>(null) }
     // Bumped after a settings import: every card below is rebuilt and re-reads Settings, instead of
     // showing (and, on the next tap, writing back) the values it remembered from before.
@@ -273,38 +332,66 @@ private fun Home() {
         lifecycle.lifecycle.addObserver(observer)
         onDispose { lifecycle.lifecycle.removeObserver(observer) }
     }
-    BackHandler(enabled = page != null) { page = page?.parent }
+    BackHandler(enabled = page != null || tab != PhoneTab.HOME) {
+        if (page != null) page = page?.parent else tab = PhoneTab.HOME
+    }
     OldAndroidNotice(settings)
 
     key(settingsGeneration) { AnimatedContent(page, label = "page", transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }) { p ->
         if (p == null) {
-            LazyColumn(
-                Modifier.fillMaxSize().systemBarsPadding(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                item { Header() }
-                item { UpdateBanner { page = Page.UPDATES } }
-                item { CertificateExpiryBanner() }
-                item { StatusCard(state) }
-                if (settings.ignoreDriving) item {
-                    Text("Chế độ hành khách đang bật: các ứng dụng tiếp tục hiển thị khi xe di chuyển. Người lái không thao tác hoặc xem video khi đang lái xe.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                item {
-                    Section(stringResource(R.string.workspace_quick_setup)) {
-                        Text(stringResource(R.string.workspace_quick_hint), style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = { page = Page.WORKSPACE }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.workspace_title))
+            Column(Modifier.fillMaxSize()) {
+                key(tab) {
+                    LazyColumn(
+                        Modifier.weight(1f).fillMaxWidth().statusBarsPadding(),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 18.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
+                        when (tab) {
+                            PhoneTab.HOME -> {
+                                item { Header() }
+                                item { StatusCard(state) { page = Page.WORKSPACE } }
+                                item { CertificateExpiryBanner() }
+                                item {
+                                    ReadinessCard(state, refresh, showChecklist) { showChecklist = !showChecklist }
+                                }
+                                if (showChecklist) item { Setup(state, refresh, { refresh++ }) { page = it } }
+                                if (settings.ignoreDriving) item {
+                                    Text(
+                                        stringResource(R.string.phone_passenger_notice),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                item { UpdateBanner { page = Page.UPDATES } }
+                            }
+                            PhoneTab.CAR -> {
+                                item { Text(stringResource(R.string.phone_tab_car), style = MaterialTheme.typography.headlineSmall) }
+                                item {
+                                    Text(
+                                        stringResource(R.string.phone_car_section),
+                                        Modifier.padding(start = 12.dp),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                item {
+                                    PageGroup(
+                                        listOf(Page.WORKSPACE, Page.CAR_SCREEN, Page.AUDIO, Page.ASSISTANT, Page.MESSAGES),
+                                    ) { page = it }
+                                }
+                            }
+                            PhoneTab.SETTINGS -> {
+                                item { Text(stringResource(R.string.phone_tab_settings), style = MaterialTheme.typography.headlineSmall) }
+                                item {
+                                    PageGroup(
+                                        listOf(Page.CONNECTION, Page.APPS, Page.CAR_DATA, Page.HOME_ACTIONS, Page.ADVANCED, Page.DEBUG_AUTOMATION, Page.UPDATES),
+                                    ) { page = it }
+                                }
+                            }
                         }
                     }
                 }
-                item { Setup(state, refresh, { refresh++ }) { page = it } }
-                item {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
-                        Page.entries.filter { it.parent == null }.forEach { CategoryRow(it) { page = it } }
-                    }
-                }
+                PhoneNavigation(tab) { tab = it }
             }
         } else {
             Column(Modifier.fillMaxSize().systemBarsPadding()) {
@@ -354,28 +441,53 @@ private fun Home() {
 
 @Composable
 private fun CategoryRow(page: Page, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(page.icon, null, tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(18.dp))
+    val badge = when (page) {
+        Page.WORKSPACE, Page.APPS -> Color(0xFF6349AE)
+        Page.CAR_SCREEN, Page.DEBUG_AUTOMATION -> Color(0xFFA64148)
+        Page.AUDIO, Page.VISUALS -> Color(0xFF9C3E74)
+        Page.ASSISTANT -> Color(0xFF306E69)
+        Page.MESSAGES -> Color(0xFF3D7845)
+        Page.CAR_DATA -> Color(0xFF956022)
+        else -> Color(0xFF365293)
+    }
+    val title = when (page) {
+        Page.WORKSPACE -> R.string.phone_workspace_title
+        Page.CAR_SCREEN -> R.string.phone_appearance_title
+        else -> page.titleRes
+    }
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).heightIn(min = 68.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(badge),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(page.icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(stringResource(page.titleRes), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
             Text(stringResource(page.subtitleRes), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, Modifier.padding(start = 8.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
 private fun Header() {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.DirectionsCar, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
-        }
-        Spacer(Modifier.width(14.dp))
-        Column {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
-            Text(stringResource(R.string.setup_tagline), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+    Column(Modifier.padding(horizontal = 4.dp, vertical = 6.dp)) {
+        Text(
+            stringResource(R.string.phone_dashboard_eyebrow),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(R.string.app_name),
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
     }
 }
 
@@ -474,38 +586,84 @@ private fun OldAndroidNotice(settings: Settings) {
 }
 
 @Composable
-private fun StatusCard(state: ProjectionService.State) {
+private fun StatusCard(state: ProjectionService.State, onSetup: () -> Unit) {
     val ctx = LocalContext.current
-    val bg = if (state.connected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(bg).padding(24.dp)) {
-        Text(if (state.connected) state.status else stringResource(R.string.notif_status_not_connected), style = MaterialTheme.typography.titleLarge)
-        Spacer(Modifier.height(6.dp))
+    val gradient = Brush.linearGradient(listOf(Color(0xFF314FB4), Color(0xFF1D2C73)))
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(gradient).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Rounded.DirectionsCar, contentDescription = null, tint = Color.White)
+            }
+            Column {
+                Text(
+                    stringResource(if (state.connected) R.string.phone_vehicle_connected else R.string.phone_vehicle_waiting),
+                    style = MaterialTheme.typography.labelLarge, color = Color(0xFFDCE5FF),
+                )
+                Text(
+                    if (state.connected) state.status else stringResource(R.string.notif_status_not_connected),
+                    style = MaterialTheme.typography.titleLarge, color = Color.White,
+                )
+            }
+        }
         val certLabel = stringResource(R.string.setup_status_certificate, state.certificate)
-        val disconnectedHint = stringResource(R.string.setup_status_disconnected_hint)
-        val detail = when {
-            state.connected -> listOf(state.transport, state.video, certLabel).filter { it.isNotBlank() }.joinToString("\n")
-            else -> disconnectedHint
-        }
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val detail = if (state.connected) listOf(state.transport, state.video, certLabel)
+            .filter { it.isNotBlank() }.joinToString("\n")
+        else stringResource(R.string.setup_status_disconnected_hint)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE1E9FF))
         state.lastError?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.setup_status_last_error, it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(R.string.setup_status_last_error, it), style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFDAD7))
         }
-        // The same Trust as the notification's, for when notifications are off.
-        state.pendingTrust?.let { p ->
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.notif_trust_reconnect_suffix, stringResource(R.string.notif_trust_warning)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            val trustLabel = stringResource(if (p.changed) R.string.setup_trust_new_cert else R.string.setup_trust_head_unit)
-            Pill(stringResource(R.string.setup_trust_fingerprint_suffix, trustLabel, p.fingerprint.take(16)), null) { ProjectionService.trust(ctx, p.peerKey, p.fingerprint) }
+        state.pendingTrust?.let { pending ->
+            Text(stringResource(R.string.notif_trust_reconnect_suffix, stringResource(R.string.notif_trust_warning)),
+                style = MaterialTheme.typography.bodySmall, color = Color.White)
+            val label = stringResource(if (pending.changed) R.string.setup_trust_new_cert else R.string.setup_trust_head_unit)
+            Pill(stringResource(R.string.setup_trust_fingerprint_suffix, label, pending.fingerprint.take(16)), null) {
+                ProjectionService.trust(ctx, pending.peerKey, pending.fingerprint)
+            }
         }
-        Spacer(Modifier.height(16.dp))
-        // Disconnect goes below the preview when both don't fit: squeezed beside it, it had no
-        // room left and its label wrapped a letter a line.
+        Button(
+            onClick = onSetup,
+            colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1A2B62)),
+        ) { Text(stringResource(R.string.phone_setup_car)) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(stringResource(R.string.setup_preview_car_screen), Icons.Rounded.Tv) { ctx.startActivity(Intent(ctx, CarPreviewActivity::class.java)) }
+            Pill(stringResource(R.string.setup_preview_car_screen), Icons.Rounded.Tv) {
+                ctx.startActivity(Intent(ctx, CarPreviewActivity::class.java))
+            }
             if (state.connected) Pill(stringResource(R.string.setup_disconnect), null) { ProjectionService.disconnect(ctx) }
         }
+    }
+}
+
+@Composable
+private fun ReadinessCard(state: ProjectionService.State, refresh: Int, expanded: Boolean, onClick: () -> Unit) {
+    val ctx = LocalContext.current
+    @Suppress("UNUSED_EXPRESSION") refresh
+    val privileged = rememberPrivileged()
+    val rows = SetupChecklist.rows(privileged) { if (it == Capability.SCREEN_CAPTURE) state.audioCapture else it.granted(ctx) }
+    // SetupChecklist returns no rows once every applicable check passes.
+    val ready = rows.isEmpty()
+    val accent = if (ready) Color(0xFF91D6AA) else MaterialTheme.colorScheme.primary
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))
+            .background(if (ready) Color(0xFF142A2C) else MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(onClick = onClick).heightIn(min = 64.dp).padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(if (ready) Icons.Rounded.CheckCircle else Icons.Rounded.Info, null, tint = accent)
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(if (ready) R.string.phone_checks_ready else R.string.phone_checks_title),
+                style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.phone_checks_hint), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(if (expanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown, null, tint = accent)
     }
 }
 
@@ -549,7 +707,12 @@ private fun Setup(state: ProjectionService.State, refresh: Int, recheck: () -> U
     // Shown even once everything is granted: the result is the confirmation.
     var granted by remember { mutableStateOf<List<ShizukuSetupClient.Item>?>(null) }
     granted?.let { ShizukuGrantResult(it) { granted = null } }
-    if (rows.isEmpty()) return
+    if (rows.isEmpty()) {
+        Section(stringResource(R.string.phone_checks_ready)) {
+            Text(stringResource(R.string.phone_checks_complete), style = MaterialTheme.typography.bodyMedium)
+        }
+        return
+    }
 
     val scope = rememberCoroutineScope()
     var granting by remember { mutableStateOf(false) }

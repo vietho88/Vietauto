@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_tab_home">Trang chủ</string>
+    <string name="phone_tab_car">Màn hình xe</string>
+    <string name="phone_tab_settings">Cài đặt</string>
+    <string name="phone_dashboard_eyebrow">Bảng điều khiển VF6</string>
+    <string name="phone_car_section">Giao diện trên ô tô</string>
+    <string name="phone_workspace_title">Màn hình xe &amp; ứng dụng</string>
+    <string name="phone_appearance_title">Giao diện &amp; màu sắc</string>
+    <string name="phone_vehicle_connected">Kết nối màn hình xe</string>
+    <string name="phone_vehicle_waiting">Đang chờ xe</string>
+    <string name="phone_setup_car">Thiết lập lên màn hình ô tô</string>
+    <string name="phone_checks_ready">Kiểm tra cơ bản đã đạt</string>
+    <string name="phone_checks_title">Kiểm tra thiết lập</string>
+    <string name="phone_checks_hint">Xem quyền và thiết lập âm thanh</string>
+    <string name="phone_checks_complete">Quyền cần thiết và thiết lập âm thanh đã được kiểm tra. Kết nối xe để xác nhận hoạt động thực tế.</string>
+    <string name="phone_passenger_notice">Chế độ hành khách đang bật. Người lái không thao tác hoặc xem video khi xe đang di chuyển.</string>
+</resources>
