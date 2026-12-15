@@ -1,9 +1,9 @@
 {
-  "version": "0.4.0",
-  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.4.0",
-  "notes": "Giao diện điện thoại mới: nền tối, ba tab Trang chủ, Màn hình xe và Cài đặt. Thẻ kết nối, nút xem trước và bảng kiểm thiết lập dễ tìm hơn.\n\nAPK dùng cùng mã ứng dụng và chứng chỉ ký với 0.3.0. Không cần gỡ bản cũ. Nên xuất cấu hình trước khi cập nhật. Đã chạy kiểm thử và build trên GitHub Actions; chưa kiểm thử trên VF6 và S24 Ultra thực tế. Chỉ thử các thao tác trên xe khi xe đang đỗ.\n",
-  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.4.0/VietAuto-VF6-0.4.0.apk",
-  "name": "VietAuto-VF6-0.4.0.apk",
-  "size": 18950640,
-  "sha256": "41e79896b9e08b02a62e3fa3bdec1fc49b8614da33b8570f49ffdd5b06f970b4"
+  "version": "0.4.1",
+  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.4.1",
+  "notes": "- Ẩn tiêu đề chia màn hình VF6, đưa nút đổi ứng dụng và chỉnh bố cục xuống dock. Hai ô hiển thị sát nhau.\n- Bộ chọn mở ngay trong VietAuto, không tạo cửa sổ riêng. Nếu ứng dụng mới không mở được, VietAuto giữ ô cũ.\n- Trên điện thoại: **Cài đặt → Báo lỗi** để xem, sao chép hoặc chia sẻ nhật ký. Không tự gửi log.\n\nAPK dùng cùng mã ứng dụng và chứng chỉ ký với bản 0.4.0, không cần gỡ bản cũ. Đã kiểm thử và build trên GitHub Actions. Chưa xác minh lỗi rớt kết nối trên xe thật; chỉ thử các thao tác khi VF6 đang đỗ.\n",
+  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.4.1/VietAuto-VF6-0.4.1.apk",
+  "name": "VietAuto-VF6-0.4.1.apk",
+  "size": 18987504,
+  "sha256": "f146cb8007ba6085dd4c0300402778a0ea0de3e7b36fc9ca5e4ade856ce30b5b"
 }
