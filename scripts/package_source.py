@@ -3,7 +3,7 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
 root = Path(__file__).resolve().parent.parent
-destination = root / "dist" / "VietAuto-VF6-0.2.0-source.zip"
+destination = root / "dist" / "VietAuto-VF6-0.3.0-source.zip"
 destination.parent.mkdir(exist_ok=True)
 excluded = {"build", ".gradle", ".git", ".idea", "__pycache__"}
 files = [p for p in (root / "VietAuto").rglob("*")
@@ -11,12 +11,17 @@ files = [p for p in (root / "VietAuto").rglob("*")
          and p.name != "local.properties" and p.suffix not in {".jks", ".keystore"}]
 files.extend((root / "scripts").glob("*.ps1"))
 files.extend((root / ".github" / "workflows").glob("*.yml"))
-files.append(Path(__file__).resolve())
+files.extend((root / "scripts").glob("*.py"))
+files.append(root / "update.json")
 files.append(root / "README.md")
 files.append(root / ".gitignore")
 files.append(root / "LICENSE")
 files.extend((root / "docs").glob("*.md"))
 with ZipFile(destination, "w", ZIP_DEFLATED) as archive:
     for path in sorted(set(files)):
-        archive.write(path, path.relative_to(root))
+        data = path.read_bytes()
+        # Match the repository's LF text, including when packaging on Windows.
+        if path.suffix in {".kt", ".kts", ".xml", ".md", ".txt", ".bat", ".ps1", ".py", ".yml", ".properties", ".json", ".proto", ".aidl", ".sh"}:
+            data = data.replace(b"\r\n", b"\n")
+        archive.writestr(path.relative_to(root).as_posix(), data)
 print(f"{destination}: {len(files)} source/document files")

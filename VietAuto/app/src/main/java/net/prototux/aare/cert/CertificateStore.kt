@@ -71,7 +71,7 @@ class CertificateStore(private val context: Context) {
     private fun generated(): PhoneIdentity {
         val d = File(dir, "_generated")
         load(d)?.let { return it.identity }
-        val g = SelfSignedCertificate.generate("AARE ${android.os.Build.MODEL}")
+        val g = SelfSignedCertificate.generate("VietAuto ${android.os.Build.MODEL}")
         save(d, listOf(g.certificate), g.keyPair.private)
         return PhoneIdentity(g.certificate, g.keyPair.private)
     }

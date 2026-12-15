@@ -37,7 +37,7 @@ class JellyfinClientTest {
         val body = JSONObject(r.body!!)
         assertEquals("jeff", body.getString("Username")); assertEquals("secret", body.getString("Pw"))
         val auth = r.headers.getValue("Authorization")
-        assertTrue(auth.startsWith("MediaBrowser Client=\"AARE\""))
+        assertTrue(auth.startsWith("MediaBrowser Client=\"VietAuto\""))
         assertTrue(auth.contains("DeviceId=\"dev9\""))
         assertFalse(auth.contains("Token=")) // none yet
     }

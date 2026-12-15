@@ -1,4 +1,4 @@
-# VietAuto VF6 · bản thử nghiệm 0.2.0
+# VietAuto VF6 · bản thử nghiệm 0.3.0
 
 Ứng dụng cài trên **điện thoại Android**, kết nối cổng Android Auto của VF6. Nền tảng là [AARE](https://github.com/prototux/AARE), có thêm workspace chọn ứng dụng điện thoại và chia 1–4 ô theo hướng thiết kế TPlay. Giấy phép và nguồn gốc nằm trong [UPSTREAM.md](UPSTREAM.md) và [LICENSE](LICENSE).
 
@@ -17,6 +17,10 @@ Máy mục tiêu do người dùng xác nhận: **Samsung S24 Ultra / One UI 9**
 
 Mỗi app hiển thị giao diện điện thoại trên màn hình phụ, có thể khác giao diện Android Auto chính thức của app đó. Nếu xe từ chối kết nối/chứng chỉ, giữ log trong Nâng cao để chẩn đoán. Chưa có kết quả thử trên VF6 thật, vì vậy APK là bản kiểm thử, chưa phải bản được xác nhận tương thích.
 
+Giao diện và thông báo của VietAuto dùng tiếng Việt, không phụ thuộc ngôn ngữ điện thoại. Trang Giới thiệu đã được bỏ; thông tin giấy phép/nguồn gốc mã được giữ trong bộ mã nguồn.
+
+Cấu hình 0.3.0 theo yêu cầu chủ repo bật sẵn **Chế độ hành khách** một lần khi nâng cấp hoặc cài mới. Với chế độ này, VietAuto không tự ẩn ứng dụng chỉ vì xe chuyển từ đỗ sang chạy; bộ chọn và kéo khung cũng tiếp tục có sẵn. Có thể tắt trong **Giao diện bảng lái → Chế độ hành khách**; lựa chọn tắt được giữ qua các lần mở app. Chỉ hành khách thao tác/xem video khi xe di chuyển. Giới hạn của Android, DRM hoặc ứng dụng bên ngoài vẫn có thể ảnh hưởng.
+
 ## Có trong bản này
 
 - 12 bố cục: một ô; hai ô ngang/dọc; ba cột/hàng; một ô lớn trái/phải/trên/dưới kèm hai ô nhỏ; bốn cột/hàng; lưới 2×2.
@@ -26,7 +30,7 @@ Mỗi app hiển thị giao diện điện thoại trên màn hình phụ, có t
 - Surface và helper Shizuku riêng cho từng app, chuyển cảm ứng và Back tới ô đang sử dụng.
 - Bảng màu kính mờ/ngày/đêm, dock, hình nền và các tiện ích có sẵn của AARE.
 - Cập nhật APK từ GitHub Releases của `vietho88/Vietauto`, có tiến độ tải và xác minh cùng khóa ký.
-- Ba chính sách gỡ lỗi: hẹn tắt khi rời xe, ẩn mục nhà phát triển và bật lại USB debugging sau khởi động.
+- Ba chính sách gỡ lỗi: hẹn tắt khi rời xe, ẩn mục nhà phát triển và bật lại gỡ lỗi USB sau khởi động.
 
 ## Ba tính năng gỡ lỗi trong ảnh tham chiếu
 
@@ -36,13 +40,13 @@ Mở **Gỡ lỗi & cầu nối** trên trang chủ. Cả ba công tắc mặc �
 
 **Ẩn Tùy chọn nhà phát triển:** thay đổi trạng thái mục này trong Cài đặt. App kiểm tra lại USB/Wi-Fi ADB sau khi thay đổi; nếu One UI đồng thời tắt ADB, app cố khôi phục trạng thái cũ và báo không bật được chế độ ẩn. Không sửa hay giả kết quả đọc ADB của ứng dụng khác, không đảm bảo app ngân hàng chấp nhận.
 
-**Tự bật gỡ lỗi khi khởi động lại:** sau `BOOT_COMPLETED` và lần mở khóa đầu tiên, app bật lại USB debugging nếu quyền còn hiệu lực. Nếu đã chọn ẩn mục nhà phát triển, app áp dụng lại và kiểm tra tương tự. Đây là bật ADB, **không phải tự khởi động Shizuku**: [tài liệu chính thức Shizuku](https://shizuku.rikka.app/guide/setup/) mô tả việc cần khởi động lại cầu nối trên máy chưa root. Màn hình này hiển thị trạng thái USB, Wi-Fi ADB và Shizuku riêng, có nút **Bật USB debugging** và **Mở Shizuku**.
+**Tự bật gỡ lỗi khi khởi động lại:** sau `BOOT_COMPLETED` và lần mở khóa đầu tiên, app bật lại gỡ lỗi USB nếu quyền còn hiệu lực. Nếu đã chọn ẩn mục nhà phát triển, app áp dụng lại và kiểm tra tương tự. Đây là bật ADB, **không phải tự khởi động Shizuku**: [tài liệu chính thức Shizuku](https://shizuku.rikka.app/guide/setup/) mô tả việc cần khởi động lại cầu nối trên máy chưa root. Màn hình này hiển thị trạng thái USB, Wi-Fi ADB và Shizuku riêng, có nút **Bật gỡ lỗi USB** và **Mở Shizuku**.
 
 Các chính sách và quyền gỡ lỗi là thiết lập của máy, không đưa vào tệp xuất cấu hình workspace. Chưa xác nhận các thao tác hệ thống này trên S24 Ultra / One UI 9 thực tế; khi hệ thống từ chối, app hiển thị lỗi thay vì báo thành công.
 
 ## Cập nhật ngay trong app
 
-Cài đè APK 0.2.0 lên bản 0.1.0 một lần để có chức năng cập nhật. Sau đó mở **Cập nhật VietAuto** trên trang chủ. App kiểm tra Release mới, hiện ghi chú, tải APK và mở trình cài đặt Android. Chỉ nhận APK đúng package, versionCode cao hơn và cùng khóa ký; chưa có quyền cài APK thì có nút mở đúng trang cấp quyền của Android. Ngắt kết nối xe trước khi tải/cài.
+Cài đè APK 0.3.0 lên bản 0.2.0 một lần để sửa bộ cập nhật. Giữ nguyên app và dữ liệu, không gỡ cài đặt. Từ 0.3.0, app đọc update.json công khai và nguồn dự phòng từ Release, không gọi API GitHub Releases nên tránh lỗi hạn mức API theo IP. Sau đó mở **Cập nhật VietAuto** trên trang chủ. App kiểm tra Release mới, hiện ghi chú, tải APK và mở trình cài đặt Android. Chỉ nhận APK đúng package, versionCode cao hơn và cùng khóa ký; chưa có quyền cài APK thì có nút mở đúng trang cấp quyền của Android. Ngắt kết nối xe trước khi tải/cài.
 
 Nguồn: [vietho88/Vietauto](https://github.com/vietho88/Vietauto). Tải APK từ [Releases](https://github.com/vietho88/Vietauto/releases); app chỉ thông báo khi phiên bản Release cao hơn phiên bản đang cài. Workflow phát hành và hướng dẫn cấu hình khóa ký nằm tại [GITHUB-UPDATE.md](../docs/GITHUB-UPDATE.md). Keystore không nằm trong repo hay các tệp Release.
 

@@ -5,8 +5,13 @@ import android.os.Build
 import net.prototux.aare.devlog.DevLog
 
 class AareApp : Application() {
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(VietAutoLocale.context(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
+        VietAutoLocale.apply(this)
         instance = this
         // First, before anything writes a setting: it tells a new install from an update.
         Settings(this).settleDefaults()

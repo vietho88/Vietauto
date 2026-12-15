@@ -22,6 +22,10 @@ import net.prototux.aare.ui.car.CarScreen
  * the phone as a car display. Hosted apps get the phone's microphone.
  */
 class CarPreviewActivity : ComponentActivity() {
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(net.prototux.aare.VietAutoLocale.context(base))
+    }
+
     private lateinit var runtime: CarRuntime
     private val mic = MicRouter({ null }, {})
 

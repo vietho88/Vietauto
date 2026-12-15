@@ -198,6 +198,10 @@ import rikka.shizuku.Shizuku
 
 /** The phone side: what's connected, what's set up, and the settings. */
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(net.prototux.aare.VietAutoLocale.context(base))
+    }
+
     // Each time the app comes to the front, not only when it starts: a release published while
     // AARE stayed in memory shows the next time it's opened (UpdateChecker limits how often it asks).
     override fun onResume() {
@@ -244,7 +248,6 @@ private enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: Image
     CAR_DATA(R.string.setup_page_car_data_title, R.string.setup_page_car_data_subtitle, Icons.Rounded.DirectionsCar),
     HOME_ACTIONS(R.string.home_page_title, R.string.home_page_subtitle, Icons.Rounded.Home),
     ADVANCED(R.string.setup_page_advanced_title, R.string.setup_page_advanced_subtitle, Icons.Rounded.Tune),
-    ABOUT(R.string.setup_page_about_title, R.string.setup_page_about_subtitle, Icons.Rounded.Info),
     /** Opened from [AUDIO], not listed on the home screen. */
     VISUALS(R.string.visuals_title, R.string.visualizer_toggle_subtitle, Icons.Rounded.GraphicEq, parent = AUDIO),
 }
@@ -284,6 +287,10 @@ private fun Home() {
                 item { UpdateBanner { page = Page.UPDATES } }
                 item { CertificateExpiryBanner() }
                 item { StatusCard(state) }
+                if (settings.ignoreDriving) item {
+                    Text("Chế độ hành khách đang bật: các ứng dụng tiếp tục hiển thị khi xe di chuyển. Người lái không thao tác hoặc xem video khi đang lái xe.",
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 item {
                     Section(stringResource(R.string.workspace_quick_setup)) {
                         Text(stringResource(R.string.workspace_quick_hint), style = MaterialTheme.typography.bodyMedium)
@@ -338,7 +345,6 @@ private fun Home() {
                             item { SettingsBackupCard(settings) { settingsGeneration++ } }
                             item { CarButtonsCard(settings) }
                         }
-                        Page.ABOUT -> item { AboutScreen() }
                     }
                 }
             }
@@ -2345,7 +2351,7 @@ private fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
         Text(stringResource(R.string.setup_backup_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
         Row {
-            TextButton(onClick = { export.launch("aare-settings.json") }) { Text(stringResource(R.string.setup_backup_export)) }
+            TextButton(onClick = { export.launch("VietAuto-cai-dat.json") }) { Text(stringResource(R.string.setup_backup_export)) }
             TextButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "*/*")) }) { Text(stringResource(R.string.setup_backup_import)) }
         }
     }
@@ -2451,7 +2457,7 @@ private fun DeveloperLogCard() {
             privacy = it; settings.developerLogPrivacy = it
             if (settings.developerMode) DevLog.restart(ctx)
         }
-        TextButton(onClick = { save.launch("aare-developer-log.txt") }) { Text(stringResource(R.string.setup_dev_log_save)) }
+        TextButton(onClick = { save.launch("VietAuto-nhat-ky.txt") }) { Text(stringResource(R.string.setup_dev_log_save)) }
     }
 }
 
@@ -2462,88 +2468,5 @@ private fun LicenceLine() {
         Spacer(Modifier.height(8.dp))
         Text(stringResource(R.string.setup_about_text, net.prototux.aare.BuildConfig.VERSION_NAME),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** The About page: what AARE is, links to the project, and everyone who helped build it. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AboutScreen() {
-    val ctx = LocalContext.current
-    Section(stringResource(R.string.about_section_what_title)) {
-        Text(stringResource(R.string.about_text), style = MaterialTheme.typography.bodyMedium)
-    }
-    Spacer(Modifier.height(16.dp))
-    Section(stringResource(R.string.about_section_links_title)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(stringResource(R.string.about_link_repository), Icons.Rounded.Code) {
-                ctx.startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(AboutLinks.REPOSITORY)))
-            }
-            Pill(stringResource(R.string.about_link_issues), Icons.Rounded.BugReport) {
-                ctx.startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(AboutLinks.ISSUES)))
-            }
-            Pill(stringResource(R.string.about_link_discussions), Icons.Rounded.Forum) {
-                ctx.startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(AboutLinks.DISCUSSIONS)))
-            }
-        }
-    }
-    Spacer(Modifier.height(16.dp))
-    Section(stringResource(R.string.about_section_thanks_title)) {
-        AboutThanks.GROUPS.forEachIndexed { i, group ->
-            if (i > 0) Spacer(Modifier.height(12.dp))
-            Text(stringResource(group.titleRes), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(6.dp))
-            ThanksHandles(group.handles)
-        }
-    }
-    Spacer(Modifier.height(16.dp))
-    Section(stringResource(R.string.about_section_oss_title)) {
-        AboutOss.GROUPS.forEachIndexed { i, group ->
-            if (i > 0) Spacer(Modifier.height(12.dp))
-            Text(stringResource(group.titleRes), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(6.dp))
-            group.components.forEach { OssComponentRow(it) }
-        }
-    }
-    Spacer(Modifier.height(16.dp))
-    LicenceLine()
-}
-
-/** One open-source component's name and licence; tapping it opens its project or licence page. */
-@Composable
-private fun OssComponentRow(component: OssComponent) {
-    val ctx = LocalContext.current
-    Row(
-        Modifier.fillMaxWidth().clickable { ctx.startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(component.url))) }
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(component.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Text(
-            component.licence,
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    }
-}
-
-/** The handles of one Thanks group, wrapped onto as many lines as needed; each opens its GitHub profile. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ThanksHandles(handles: List<String>) {
-    val ctx = LocalContext.current
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        handles.forEach { handle ->
-            Text(
-                "@$handle",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable { ctx.startSafely(Intent(Intent.ACTION_VIEW, Uri.parse(AboutLinks.profile(handle)))) }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-            )
-        }
     }
 }

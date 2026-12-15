@@ -1,0 +1,111 @@
+"""Apply reviewed Vietnamese terminology after importing resource translations."""
+from pathlib import Path
+import xml.etree.ElementTree as ET
+import re
+
+root = Path(__file__).resolve().parent.parent / "VietAuto/app/src/main/res"
+corrections = {
+    "workspace_configure_phone": "Chọn ứng dụng cho ô này trong mục Màn hình xe & ứng dụng trên điện thoại.",
+    "workspace_need_setup": "Trên điện thoại: khởi động Shizuku, cấp quyền cho VietAuto, vào Màn hình xe & ứng dụng và bật Mở ứng dụng điện thoại trên xe.",
+    "common_no_items": "Chưa có mục nào", "common_dismiss": "Bỏ qua", "common_ok": "Đồng ý",
+    "car_data_head_unit": "Màn hình xe", "car_data_advertised": "Cảm biến xe hỗ trợ",
+    "car_data_cruise": "Kiểm soát hành trình", "car_data_gear": "Cấp số", "car_data_compass": "Hướng di chuyển",
+    "car_data_climate": "Điều hòa", "car_data_steering": "Góc lái", "car_data_hood": "nắp ca pô",
+    "car_data_hazard": "đèn cảnh báo nguy hiểm", "car_data_closed": "đã đóng tất cả", "car_data_yes": "có",
+    "car_data_dtc_manufacturer_body": "Mã thân xe riêng của nhà sản xuất", "obd_boost": "Áp suất tăng áp",
+    "obd_simulated_title": "Mô phỏng bộ chuyển đổi OBD2 (gỡ lỗi)",
+    "quirks_force_electric_title": "Nhận diện là xe điện", "quirks_exit_to_car_title": "Trở về màn hình xe",
+    "quirks_start_video_on_focus_title": "Bắt đầu hình ảnh khi xe cho phép hiển thị",
+    "quirks_pixel_aspect_title": "Hiệu chỉnh tỷ lệ điểm ảnh",
+    "setup_trust_new_cert": "Tin cậy chứng chỉ mới của màn hình xe này", "setup_trust_head_unit": "Tin cậy màn hình xe này",
+    "shizuku_setup_working": "Đang cấp quyền…", "shizuku_setup_result_title": "Kết quả cấp quyền qua Shizuku",
+    "shizuku_setup_nothing_to_grant": "Đã có đầy đủ quyền.", "aa_action_disable": "Ngăn Android Auto chiếm kết nối xe",
+    "aa_working": "Đang xử lý…", "setup_action_associate": "Liên kết xe",
+    "setup_section_connecting": "Kết nối", "setup_choice_wireless_compat_auto": "Tự động",
+    "setup_toggle_location_off_title": "Tắt vị trí khi ngắt kết nối",
+    "setup_toggle_location_off_always_title": "Tắt cả khi vị trí đã bật từ trước",
+    "setup_toggle_software_h264_title": "Mã hóa H.264 bằng phần mềm", "setup_action_forget": "Quên xe",
+    "setup_forget_car_body": "Xóa thông tin VietAuto đã lưu về màn hình xe. Xe sẽ xuất hiện lại khi kết nối lần sau.",
+    "setup_section_trusted_head_units": "Màn hình xe đã tin cậy", "setup_section_look": "Giao diện",
+    "setup_choice_colors_auto": "Tự động", "setup_choice_light": "Sáng", "setup_choice_night_source_car": "Theo xe",
+    "setup_choice_bar": "Vị trí thanh tác vụ", "setup_choice_left": "Trái", "setup_choice_right": "Phải",
+    "setup_choice_bottom": "Dưới cùng", "setup_section_dashboard": "Bảng điều khiển",
+    "dash_card_trip": "Chỉ dẫn tiếp theo và giờ đến", "dash_card_vehicle": "Tình trạng xe",
+    "dash_layout_color_hue": "Sắc độ", "dash_layout_bg_title": "Nền", "dash_layout_bg_tint_strength": "Cường độ màu",
+    "dash_layout_card_show_art": "Hiển thị ảnh bìa phía sau các thanh phổ", "dash_layout_card_art_opacity": "Độ đậm ảnh bìa",
+    "dash_layout_card_pad_title": "Khoảng đệm", "dash_layout_viz_channel_left": "Trái", "dash_layout_viz_channel_right": "Phải",
+    "dash_layout_hide_rail_title": "Ẩn thanh ứng dụng", "dash_layout_corners_round": "Bo tròn",
+    "dash_layout_favorite": "Đánh dấu yêu thích", "dash_layout_unfavorite": "Bỏ yêu thích",
+    "dash_layout_quick_switch_title": "Hiển thị trong bộ chọn nhanh trên xe", "dash_layout_summary_rail_hidden": "Đã ẩn thanh ứng dụng",
+    "dash_layout_add_left": "Trái", "dash_layout_add_right": "Phải", "dash_layout_add_below": "Dưới",
+    "setup_app_group_media": "Giải trí", "setup_section_app_order": "Thứ tự ứng dụng trên xe",
+    "setup_section_car_rail": "Thanh ứng dụng trên xe", "setup_toggle_compact_rail_title": "Thanh ứng dụng gọn",
+    "setup_toggle_compact_rail_subtitle": "Thu hẹp thanh, giảm kích thước biểu tượng và khoảng cách",
+    "setup_car_key_left": "Trái", "setup_car_key_right": "Phải", "setup_car_key_menu": "Trình đơn",
+    "setup_car_key_media": "Giải trí", "setup_car_action_open_media": "Mở ứng dụng giải trí",
+    "setup_car_action_nothing": "Không thực hiện", "setup_toggle_verbose_log_title": "Nhật ký giao thức chi tiết",
+    "setup_backup_import_failed": "Không nhập được tệp: tệp quá lớn hoặc không phải bản sao lưu cài đặt VietAuto.",
+    "setup_layout_dock": "Thanh ứng dụng", "accent_green": "Xanh lá", "accent_blue": "Xanh dương",
+    "cert_action_import": "Nhập chứng chỉ…", "cert_action_import_confirm": "Nhập", "huserver_label": "Máy chủ màn hình xe",
+    "msg_toggle_dnd_title": "Không làm phiền", "root_title": "Quyền root",
+    "root_asking": "Đang yêu cầu quyền root…", "root_refused": "Bị từ chối. Cho phép VietAuto trong trình quản lý quyền root rồi thử lại.",
+    "root_found": "Điện thoại có quyền root. Bật để VietAuto sử dụng cho âm thanh và ứng dụng trên màn hình xe. Trình quản lý quyền root sẽ yêu cầu xác nhận.",
+    "root_not_found": "Chưa tìm thấy quyền root. Nếu điện thoại đã root, bật để thử và xác nhận trong trình quản lý quyền root.",
+    "root_no_answer": "Trình quản lý quyền root chưa phản hồi. Hãy thử lại và xác nhận yêu cầu cấp quyền.",
+    "voice_default_ready": "Sẵn sàng. VietAuto sử dụng bộ tổng hợp giọng nói bên dưới; khi chưa kết nối xe, lời nhắc phát qua điện thoại như bình thường.",
+    "voice_default_not_ready": "Nhấn rồi chọn Giọng nói VietAuto làm bộ tổng hợp giọng nói ưu tiên. VietAuto vẫn sử dụng giọng nói bạn thường dùng.",
+    "notif_cert_download_message": "Màn hình xe này chỉ chấp nhận chứng chỉ của Google. Tải chứng chỉ từ ứng dụng Android Auto mới nhất rồi kết nối lại.",
+    "notif_cert_not_yet_valid_message": "Màn hình xe báo chứng chỉ VietAuto chưa đến ngày hiệu lực. Kiểm tra ngày giờ của xe rồi kết nối lại.",
+    "notif_cert_expired_message": "Màn hình xe báo chứng chỉ VietAuto đã hết hạn. Kiểm tra ngày giờ của xe hoặc tải chứng chỉ mới trong mục Nâng cao rồi kết nối lại.",
+    "audio_why_not_title": "Vì sao chưa dùng phương thức khác?", "audio_state_backup": "Dự phòng",
+    "audio_state_refused": "Bị từ chối ở lần kết nối trước", "audio_why_failed": "Thất bại trong phiên này: %1$s",
+    "audio_why_failed_unknown": "Thất bại trong phiên này.",
+    "audio_why_refused": "Điện thoại từ chối ở phiên trước (%1$s): %2$s. VietAuto sẽ thử lại.",
+    "audio_shizuku_tap_allow": "Shizuku đang chạy: nhấn để cấp quyền cho VietAuto.",
+    "audio_notice_setup_hint": "Mở VietAuto trên điện thoại và thiết lập Âm thanh ô tô để nghe qua loa xe.",
+    "audio_car_mic_needs_shizuku": "Cần cấp quyền root cho VietAuto trong mục Nâng cao, hoặc chạy Shizuku và cấp quyền cho VietAuto.",
+    "audio_action_allow_capture": "Cho phép chia sẻ màn hình", "audio_method_playback_capture": "Chia sẻ màn hình",
+    "audio_about_capture_title": "Chia sẻ màn hình", "audio_toggle_full_volume_title": "Dùng âm lượng tối đa cho xe",
+    "tts_engine_label": "Giọng nói VietAuto", "voice_default_title": "Dùng VietAuto làm bộ tổng hợp giọng nói của điện thoại",
+    "video_play": "Phát", "video_forward_10": "Tua tới 10 giây", "video_back_10": "Tua lại 10 giây",
+    "video_fit_fit": "Vừa màn hình", "video_fit_stretch": "Kéo giãn", "videos_jellyfin": "Jellyfin",
+    "jellyfin_title": "Jellyfin", "videos_jellyfin_empty": "Chưa có nội dung để phát", "live_tv_live": "TRỰC TIẾP",
+    "notif_action_trust": "Tin cậy", "notif_status_not_connected": "Chưa kết nối",
+    "notif_parked_only_text": "Đỗ xe để sử dụng tính năng này", "notif_new_head_unit_title": "Màn hình xe mới",
+    "notif_keeping_consent_suffix": "%1$s · giữ quyền chia sẻ màn hình để truyền âm thanh (nhấn Dừng để thu hồi)",
+    "dash_menu_exit_to_car": "Trở về màn hình xe", "nav_next_step_then": "Sau đó",
+    "media_nothing_playing": "Chưa phát nội dung", "media_action_play": "Phát", "media_starting": "Đang bắt đầu…",
+    "media_action_browse": "Duyệt", "phone_tab_contacts": "Danh bạ", "phone_no_contacts": "Chưa có liên hệ nào có số điện thoại",
+    "home_app_label": "Nhà thông minh", "home_page_title": "Điều khiển nhà thông minh",
+    "home_broker_title": "Máy chủ MQTT", "home_section_tiles": "Ô thông tin", "home_tile_title": "Ô thông tin",
+    "home_field_client_id": "Mã thiết bị khách", "home_field_token": "Mã truy cập", "home_field_method": "Phương thức",
+    "home_field_payload": "Nội dung gửi", "home_field_body": "Nội dung yêu cầu", "home_field_headers": "Tiêu đề HTTP",
+    "home_service_hint": "Ví dụ: toggle, turn_on, open_cover", "home_field_entity": "Mã thực thể",
+    "home_preset_ha_service": "Dịch vụ Home Assistant", "home_preset_ha_state": "Trạng thái Home Assistant",
+    "home_preset_ha_webhook": "Webhook Home Assistant", "home_preset_ha_mqtt": "Home Assistant qua MQTT",
+    "calibration_forget": "Xóa hiệu chỉnh", "calibration_edge_left": "Trái", "calibration_edge_right": "Phải",
+    "calibration_edge_top": "Trên", "calibration_edge_bottom": "Dưới",
+    "calibration_result_driving": "Xe bắt đầu di chuyển: chưa lưu hiệu chỉnh.",
+    "visualizer_on_card_subtitle": "Hiển thị các thanh phổ phía sau thẻ nhạc trên màn hình chính của xe.",
+    "visualizer_art_background": "Ảnh bìa làm nền", "visualizer_opacity_less": "Trong hơn", "visualizer_opacity_more": "Đậm hơn",
+}
+phrases = {
+    "đơn vị đứng đầu": "màn hình xe", "Đơn vị đứng đầu": "Màn hình xe",
+    "bộ phận đầu": "màn hình xe", "đơn vị chính": "màn hình xe", "trưởng đơn vị": "màn hình xe",
+    "bộ phận đứng đầu": "màn hình xe", "Bộ phận đứng đầu": "Màn hình xe",
+    "đường ray": "thanh ứng dụng", "Đường ray": "Thanh ứng dụng", "ray ray": "thanh ứng dụng",
+    "trình quản lý gốc": "trình quản lý quyền root", "ổ đĩa cuối cùng": "lần kết nối trước", "ổ đĩa này": "phiên kết nối này",
+    "Trợ lý tại nhà": "Home Assistant", "nhà môi giới": "máy chủ MQTT", "Nhà môi giới": "Máy chủ MQTT",
+    "chụp ảnh màn hình": "chia sẻ màn hình", "chụp màn hình": "chia sẻ màn hình",
+}
+for folder in ("values", "values-vi"):
+    for path in (root / folder).glob("strings*.xml"):
+        tree = ET.parse(path)
+        for entry in tree.getroot():
+            for node in entry.iter():
+                if node.text:
+                    for old, new in phrases.items(): node.text = node.text.replace(old, new)
+                    node.text = re.sub(r"\bapp\b", "ứng dụng", node.text)
+            if entry.get("name") in corrections: entry.text = corrections[entry.get("name")]
+        ET.indent(tree, space="    ")
+        tree.write(path, encoding="utf-8", xml_declaration=True)

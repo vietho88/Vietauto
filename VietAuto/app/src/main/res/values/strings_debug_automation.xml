@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="debug_automation_title">Gỡ lỗi &amp; cầu nối</string>
     <string name="debug_automation_subtitle">Rời xe, mục nhà phát triển và khởi động lại</string>

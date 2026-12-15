@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+<?xml version='1.0' encoding='utf-8'?>
 <resources>
     <string name="obd_app_label">Buồng lái</string>
     <string name="obd_tab_dash">Đồng hồ</string>
@@ -47,4 +47,9 @@
     <string name="obd_done">Xong</string>
     <string name="obd_card_gauge">Turbo / tải</string>
     <string name="obd_card_now">Tiêu hao hiện tại</string>
+    <string name="obd_track_parked">Chỉ dành cho chỗ đỗ: Đường đua, Vòng và Dyno dành cho đường đua hoặc khu vực kín. Chế độ hành khách sẽ giải quyết vấn đề này, bạn tự chịu trách nhiệm.</string>
+    <string name="obd_set_page_car">Xe ô tô</string>
+    <string name="obd_set_page_gauges">Đồng hồ đo</string>
+    <string name="obd_set_note_car">Kích thước động cơ: dùng cho ô tô không có cảm biến lưu lượng gió. Ethanol: khi xe không có cảm biến (0 xăng thường, 27 xăng Brazil, 100 ethanol). Giữ − hoặc + cho các bước lớn hơn.</string>
+    <string name="obd_set_note_gauges">Tự động: tải động cơ cho đến khi thấy tăng tốc thì đến đồng hồ đo turbo. Giữ − hoặc + cho các bước lớn hơn.</string>
 </resources>

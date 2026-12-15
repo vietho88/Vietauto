@@ -56,7 +56,7 @@ fun DebugAutomationScreen() {
                 scope.launch { try { DebugAutomation.grant(context) } finally { busy = false } }
             }) { Text(if (busy) "Đang cấp quyền…" else "Cấp quyền qua Shizuku") }
         }
-        Text("USB debugging: ${if (state.usbAdb) "bật" else "tắt"} · Gỡ lỗi Wi-Fi: ${if (state.wifiAdb) "bật" else "tắt"}",
+        Text("Gỡ lỗi USB: ${if (state.usbAdb) "bật" else "tắt"} · Gỡ lỗi Wi-Fi: ${if (state.wifiAdb) "bật" else "tắt"}",
             style = MaterialTheme.typography.bodySmall)
         Text("Shizuku: ${if (Privileged.now(context).launcherShizuku) "sẵn sàng" else "chưa chạy hoặc chưa cấp quyền"}",
             style = MaterialTheme.typography.bodySmall)
@@ -69,7 +69,7 @@ fun DebugAutomationScreen() {
                         if (prefs.hideDeveloperOptions) DebugAutomation.setHidden(context, true)
                     } finally { busy = false }
                 }
-            }) { Text("Bật USB debugging") }
+            }) { Text("Bật gỡ lỗi USB") }
             val shizukuIntent = remember { context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api") }
             if (shizukuIntent != null) TextButton(onClick = { context.startActivity(shizukuIntent) }) { Text("Mở Shizuku") }
         }
@@ -87,7 +87,7 @@ fun DebugAutomationScreen() {
                 listOf(30, 60, 120, 300).forEach { delay ->
                     FilterChip(seconds == delay, onClick = {
                         seconds = delay; prefs.delaySeconds = delay; DebugAutomation.preferencesChanged(context)
-                    }, label = { Text("${delay}s") })
+                    }, label = { Text("${delay} giây") })
                 }
             }
             if (state.deadline > 0) {
@@ -117,7 +117,7 @@ fun DebugAutomationScreen() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Tự bật gỡ lỗi khi khởi động lại máy", style = MaterialTheme.typography.titleMedium)
-                Text("Bật lại USB debugging sau khi máy khởi động và mở khóa, nếu quyền hệ thống còn hiệu lực. Shizuku vẫn cần được khởi động lại riêng.",
+                Text("Bật lại gỡ lỗi USB sau khi máy khởi động và mở khóa, nếu quyền hệ thống còn hiệu lực. Shizuku vẫn cần được khởi động lại riêng.",
                     style = MaterialTheme.typography.bodySmall)
             }
             Switch(boot, enabled = state.permission && !busy, onCheckedChange = { boot = it; prefs.enableAfterBoot = it })

@@ -1,0 +1,9 @@
+{
+  "version": "0.3.0",
+  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.3.0",
+  "notes": "VietAuto VF6 0.3.0\n\n- Sửa lỗi giới hạn truy cập khi kiểm tra cập nhật: đọc tệp thông tin phiên bản công khai, có nguồn dự phòng; không gọi API GitHub Releases.\n- Việt hóa đầy đủ tài nguyên giao diện, thông báo và hướng dẫn; dùng tiếng Việt kể cả khi điện thoại đặt ngôn ngữ khác.\n- Đổi tên hiển thị AARE thành VietAuto trong giao diện và các nhãn màn hình do app tạo.\n- Bỏ trang Giới thiệu (About).\n- Theo cấu hình yêu cầu, bật sẵn chế độ Hành khách một lần khi cài/nâng cấp: ứng dụng không bị VietAuto ẩn chỉ vì xe chuyển sang di chuyển. Có thể tắt lại trong Giao diện bảng lái. Người lái không thao tác/xem video khi xe đang chạy. Giới hạn riêng của Android và từng ứng dụng vẫn có thể áp dụng.\n- Giữ chia màn hình, kéo khung, chọn ứng dụng từng ô và các tùy chọn gỡ lỗi.\n\nCài đè APK 0.3.0 lên 0.2.0 một lần bằng tệp tải tại đây. Bản 0.2.0 vẫn dùng cách kiểm tra cũ nên có thể không tự tìm thấy bản sửa. Không cần gỡ app; cùng mã ứng dụng và khóa ký để giữ cài đặt.\n\nNguồn cập nhật mới: update.json trong repo, dự phòng bằng tệp đính kèm bản phát hành. APK được kiểm tra dung lượng, SHA-256, mã ứng dụng, phiên bản cao hơn và cùng khóa ký trước khi mở trình cài đặt Android.\n\nChưa kiểm thử trên S24 Ultra / One UI 9 và VF6 thực tế.\n",
+  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.3.0/VietAuto-VF6-0.3.0.apk",
+  "name": "VietAuto-VF6-0.3.0.apk",
+  "size": 28719614,
+  "sha256": "48a7967ffee2954f11a0255bef2c249a5f6e767aad2b332ec0bd22691c76e8d3"
+}

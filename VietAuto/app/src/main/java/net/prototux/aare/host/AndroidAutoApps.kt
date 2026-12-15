@@ -120,10 +120,10 @@ object AndroidAutoApps {
         }.toSet()
 
     private fun reason(uses: Set<String>): String = when {
-        "media" in uses -> "Declares media support but has no media browser service AARE can use"
-        "template" in uses -> "Declares a car app but has no Car App Library service AARE can use"
-        uses.isEmpty() -> "Uses Google's private Android Auto interface, which only Android Auto can host"
-        else -> "Uses Google's private Android Auto interface (${uses.joinToString()}), which only Android Auto can host"
+        "media" in uses -> "Có hỗ trợ nội dung đa phương tiện nhưng chưa có dịch vụ phát mà VietAuto sử dụng được"
+        "template" in uses -> "Có khai báo ứng dụng trên xe nhưng chưa có dịch vụ Car App Library mà VietAuto sử dụng được"
+        uses.isEmpty() -> "Dùng giao diện riêng của Google, chỉ Android Auto mới chạy được"
+        else -> "Dùng giao diện riêng của Google (${uses.joinToString()}), chỉ Android Auto mới chạy được"
     }
 
     /** The `<uses name="…">` entries of the app's `automotive_app_desc` XML. */

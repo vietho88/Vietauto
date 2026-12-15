@@ -470,11 +470,20 @@ class Settings(context: Context) {
      * the next drive would be a hazard, so an existing install keeps what it had.
      */
     fun settleDefaults() {
-        if (prefs.contains("defaults_settled")) return
-        val fresh = prefs.all.isEmpty()
-        prefs.edit {
-            if (!prefs.contains("car_audio_full_volume")) putBoolean("car_audio_full_volume", fresh)
-            putBoolean("defaults_settled", true)
+        if (!prefs.contains("defaults_settled")) {
+            val fresh = prefs.all.isEmpty()
+            prefs.edit {
+                if (!prefs.contains("car_audio_full_volume")) putBoolean("car_audio_full_volume", fresh)
+                putBoolean("defaults_settled", true)
+            }
+        }
+        // Owner-requested passenger configuration for this VF6 build. Applied once on upgrade;
+        // subsequent changes to the passenger switch must remain the user's choice.
+        if (!prefs.getBoolean("vf6_passenger_profile_v3", false)) {
+            prefs.edit {
+                putBoolean("ignore_driving", true)
+                putBoolean("vf6_passenger_profile_v3", true)
+            }
         }
     }
 

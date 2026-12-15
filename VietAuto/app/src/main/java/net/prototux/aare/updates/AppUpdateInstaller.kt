@@ -38,7 +38,7 @@ object AppUpdateInstaller {
             val target = File(folder, "vietauto-update.apk")
             var connection: HttpURLConnection? = null
             try {
-                require(GitHubRelease.validAssetUrl(release.apkUrl)) { "Nguồn APK không đúng repo đã cấu hình" }
+                require(GitHubRelease.validAssetUrl(release.apkUrl)) { "Nguồn APK không thuộc kho đã cấu hình" }
                 val activeConnection = openDownload(URL(release.apkUrl))
                 connection = activeConnection
                 partial.outputStream().use { output -> activeConnection.inputStream.use { input ->
@@ -104,7 +104,7 @@ object AppUpdateInstaller {
         require(acceptsUpdateApk(apk.packageName, versionCode(apk), signerHashes(apk), context.packageName,
             versionCode(installed), signerHashes(installed))) { "APK phải đúng VietAuto, có phiên bản cao hơn và cùng khóa ký" }
         require(apk.versionName?.removePrefix("v")?.substringBefore('-') == release.version.substringBefore('-')) {
-            "Phiên bản APK không trùng với GitHub Release"
+            "Phiên bản APK không trùng với bản phát hành"
         }
     }
 

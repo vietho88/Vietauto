@@ -15,3 +15,7 @@ This is an experimental fork for testing with a VinFast VF6. It is not affiliate
 The POSIX shell-quoting test feeds its script through stdin so it can run under native Windows Java with Git's MSYS shell; its original quoting cases and assertions are retained. The Windows build script supplies Git's POSIX tools and disables MSYS argument globbing for that build process.
 
 The upstream Xposed module is retained as source, but has not been adapted for this fork's package ID. The intended setup uses Shizuku and phone-app surfaces, not the optional Xposed host shims.
+
+Version 0.3.0 completes Vietnamese default and vi resource catalogs, fixes the app locale to Vietnamese, removes the About route and page, and changes user-facing branding to VietAuto. The updater reads a public static manifest on the owner repository, with a Release attachment fallback, instead of calling the GitHub REST API. Package/interop identifiers and legal provenance remain intact for compatibility.
+
+The owner-requested v0.3 passenger profile enables the existing passenger mode once on install/upgrade and preserves later opt-out. The phone home page visibly indicates the mode and warns the driver not to interact or watch video while driving. Vehicle telemetry remains real; no Android/third-party access, DRM or device restrictions are bypassed.

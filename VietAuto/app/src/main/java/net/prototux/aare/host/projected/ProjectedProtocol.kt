@@ -80,10 +80,10 @@ internal object ProjectedProtocol {
      */
     fun writeCarInfo(p: Parcel) {
         val start = SafeParcel.begin(p)
-        SafeParcel.stringField(p, 1, "AARE")       // make
+        SafeParcel.stringField(p, 1, "VietAuto")       // make
         SafeParcel.stringField(p, 2, "Projected")  // model
-        SafeParcel.stringField(p, 3, "AARE")       // model year label
-        SafeParcel.stringField(p, 4, "AARE")       // head unit make
+        SafeParcel.stringField(p, 3, "VietAuto")       // model year label
+        SafeParcel.stringField(p, 4, "VietAuto")       // head unit make
         SafeParcel.intField(p, 5, 2026)            // model year
         SafeParcel.intField(p, 6, 0)
         SafeParcel.intField(p, 7, 0)

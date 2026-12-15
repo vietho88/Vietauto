@@ -474,7 +474,7 @@ object DevLog {
         val out = Output(File(dir, name))
         s.out = out
         out.writer.write(buildString {
-            append("# AARE ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n")
+            append("# VietAuto ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n")
             append("# Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}\n")
             append("# privacy filter: ${if (s.privacy) "on" else "off"}\n")
             if (deleted > 0) {

@@ -25,8 +25,9 @@ android {
         // The released version, raised in the release commit (the release workflow checks that the
         // tag matches): F-Droid builds the tag and reads it from here. versionCode is
         // major * 10000 + minor * 100 + patch. -PversionName / -PversionCode still override it.
-        versionCode = 2
-        versionName = "0.2.0-vf6"
+        versionCode = 3
+        versionName = "0.3.0-vf6"
+        resourceConfigurations += listOf("vi")
         providers.gradleProperty("versionCode").orNull?.let { versionCode = it.toInt() }
         providers.gradleProperty("versionName").orNull?.let { versionName = it }
         // The check for a newer release on GitHub (UpdateChecker): off with -Paare.updateCheck=false,

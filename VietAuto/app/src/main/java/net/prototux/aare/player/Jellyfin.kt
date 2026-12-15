@@ -455,7 +455,7 @@ class JellyfinClient(private val account: JellyfinAccount, private val http: Jel
         /** Jellyfin's client identification, with the access token once signed in. */
         fun authHeaders(deviceId: String, token: String?): Map<String, String> {
             val device = "${Build.MANUFACTURER ?: ""} ${Build.MODEL ?: ""}".trim().ifEmpty { "Android" }
-            val value = "MediaBrowser Client=\"AARE\", Device=\"${quote(device)}\", DeviceId=\"${quote(deviceId)}\", Version=\"${quote(BuildConfig.VERSION_NAME)}\"" +
+            val value = "MediaBrowser Client=\"VietAuto\", Device=\"${quote(device)}\", DeviceId=\"${quote(deviceId)}\", Version=\"${quote(BuildConfig.VERSION_NAME)}\"" +
                 (token?.let { ", Token=\"${quote(it)}\"" } ?: "")
             return mapOf("Authorization" to value, "Accept" to "application/json")
         }

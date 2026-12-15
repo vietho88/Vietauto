@@ -7,7 +7,7 @@ on:
         description: 'Version, for example 0.3.0'
         required: true
       version_code:
-        description: 'Integer greater than the installed versionCode (current: 2)'
+        description: 'Integer greater than the installed versionCode (current: 3)'
         required: true
       release_notes:
         description: 'Notes displayed inside VietAuto'
@@ -40,7 +40,7 @@ jobs:
           python3 - <<'PY'
           import os, re
           assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', os.environ['VERSION_NAME']), 'Invalid version'
-          assert os.environ['VERSION_CODE'].isdigit() and int(os.environ['VERSION_CODE']) > 2, 'Invalid versionCode'
+          assert os.environ['VERSION_CODE'].isdigit() and int(os.environ['VERSION_CODE']) > 3, 'Invalid versionCode'
           PY
       - name: Prepare signing key
         env:
@@ -72,5 +72,12 @@ jobs:
           mkdir -p release-artifacts
           cp VietAuto/app/build/outputs/apk/release/app-release.apk "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk"
           printf '%s\n' "$RELEASE_NOTES" > release-artifacts/notes.md
+          python3 scripts/make_update_manifest.py "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk" "$VERSION_NAME" release-artifacts/notes.md update.json
+          cp update.json release-artifacts/update.json
           sha256sum "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk" > release-artifacts/SHA256SUMS.txt
-          gh release create "v$VERSION_NAME" "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk" release-artifacts/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --title "VietAuto VF6 $VERSION_NAME" --notes-file release-artifacts/notes.md
+          gh release create "v$VERSION_NAME" "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk" release-artifacts/update.json release-artifacts/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --title "VietAuto VF6 $VERSION_NAME" --notes-file release-artifacts/notes.md --latest
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add update.json
+          git commit -m "Publish update feed for $VERSION_NAME"
+          git push origin HEAD:main

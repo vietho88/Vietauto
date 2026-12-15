@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.updates.GitHubRelease
+import net.prototux.aare.updates.readUpdateFeed
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
@@ -78,31 +79,28 @@ object UpdateChecker {
         return Update(release.version, release.pageUrl, release)
     }
 
-    private fun fetchLatest(): GitHubRelease {
-        val connection = URL(GitHubRelease.API).openConnection() as HttpURLConnection
+    private fun fetchLatest(): GitHubRelease = readUpdateFeed(::fetchManifest)
+
+    private fun fetchManifest(address: String): String {
+        val connection = URL(address).openConnection() as HttpURLConnection
         connection.connectTimeout = 10_000
         connection.readTimeout = 10_000
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("Accept", "application/json")
         connection.setRequestProperty("User-Agent", "VietAuto-VF6/${BuildConfig.VERSION_NAME}")
         try {
-            when (val code = connection.responseCode) {
-                200 -> Unit
-                404 -> error("Repo vietho88/Vietauto chưa có Release kèm APK")
-                403, 429 -> error("GitHub đang giới hạn lượt truy cập. Hãy thử lại sau")
-                else -> error("Không đọc được GitHub Releases (HTTP $code)")
-            }
+            require(connection.responseCode == HttpURLConnection.HTTP_OK) { "Máy chủ cập nhật chưa sẵn sàng" }
             val bytes = connection.inputStream.use { input ->
                 val out = ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
                 while (true) {
                     val count = input.read(buffer)
                     if (count < 0) break
-                    require(out.size() + count <= 2 * 1024 * 1024) { "Dữ liệu Release quá lớn" }
+                    require(out.size() + count <= 128 * 1024) { "Thông tin cập nhật không hợp lệ" }
                     out.write(buffer, 0, count)
                 }
                 out.toByteArray()
             }
-            return GitHubRelease.fromApi(bytes.toString(Charsets.UTF_8))
+            return bytes.toString(Charsets.UTF_8)
         } finally { connection.disconnect() }
     }
 
