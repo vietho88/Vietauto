@@ -33,6 +33,9 @@ android {
         // The check for a newer release on GitHub (UpdateChecker): off with -Paare.updateCheck=false,
         // for stores that update the app themselves (F-Droid).
         buildConfigField("boolean", "UPDATE_CHECK", "true")
+        // Private compatibility experiment only; ordinary builds preserve projection behavior.
+        buildConfigField("boolean", "SETTINGS_OFF_TRIAL",
+            (providers.gradleProperty("vietauto.settingsOffTrial").orNull == "true").toString())
     }
 
     signingConfigs {

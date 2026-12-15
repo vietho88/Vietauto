@@ -28,10 +28,12 @@ internal class PhoneDisplayBreadcrumbs(
     private val main: Handler,
     // Main projection only. Null if not focused, torn down or replaced.
     private val progressWhileFocused: (() -> ProjectionOffSample?)? = null,
+    private val onRealScreenOff: (() -> Unit)? = null,
 ) : DisplayManager.DisplayListener {
     private var registered = false
     private val log = PhoneDisplayPowerLog { SupportLog.record(it) }
     private val frameWindow = ProjectionOffFrameWindow()
+    private val trialEdge = onRealScreenOff?.let { PhoneOffEdge() }
     private val finishFrameSample = Runnable {
         // A delayed handler must not count the first frames after wake as screen-off frames.
         val current = if (registered && isScreenOffOrSuspended(currentState()) == true)
@@ -46,6 +48,7 @@ internal class PhoneDisplayBreadcrumbs(
     }
 
     fun stop() {
+        trialEdge?.reset()
         cancelFrameSample()
         if (!registered) return
         registered = false
@@ -65,10 +68,21 @@ internal class PhoneDisplayBreadcrumbs(
         // Read actual display state, not isInteractive()/ACTION_SCREEN_OFF (e.g. always-on display).
         val state = currentState()
         log.sample(state)
-        val progress = progressWhileFocused ?: return
-        val off = isScreenOffOrSuspended(state)
-        if (off != true) main.removeCallbacks(finishFrameSample)
-        if (frameWindow.observe(off, progress())) main.postDelayed(finishFrameSample, 1_750L)
+        val progress = progressWhileFocused
+        if (progress != null) {
+            val off = isScreenOffOrSuspended(state)
+            if (off != true) main.removeCallbacks(finishFrameSample)
+            if (frameWindow.observe(off, progress())) main.postDelayed(finishFrameSample, 1_750L)
+        }
+        val trialLevel = when (state) {
+            Display.STATE_ON -> PhoneOffEdge.Level.ON
+            Display.STATE_OFF -> PhoneOffEdge.Level.OFF
+            else -> PhoneOffEdge.Level.OTHER
+        }
+        // Record the passive sample's baseline before making the optional request.
+        if (trialEdge?.observe(trialLevel) == true && currentState() == Display.STATE_OFF) {
+            onRealScreenOff?.invoke()
+        }
     }
 
     private fun isScreenOffOrSuspended(state: Int?): Boolean? = when (state) {
@@ -87,6 +101,7 @@ internal class PhoneDisplayBreadcrumbs(
 
     override fun onDisplayRemoved(displayId: Int) {
         if (displayId == Display.DEFAULT_DISPLAY) {
+            trialEdge?.reset()
             cancelFrameSample()
             frameWindow.observe(null, null)
         }

@@ -74,6 +74,7 @@ import net.prototux.aare.aap.channels.WifiProjectionChannel
 import net.prototux.aare.BuildConfig
 import net.prototux.aare.DiagLog
 import net.prototux.aare.diagnostics.ProjectionOffSample
+import net.prototux.aare.diagnostics.SettingsOffTrial
 import net.prototux.aare.diagnostics.SupportEvent
 import net.prototux.aare.diagnostics.SupportLog
 import net.prototux.aare.KnownHeadUnits
@@ -194,6 +195,9 @@ class CarSession(
     @Volatile private var encoder: VideoEncoder? = null
     @Volatile private var display: ProjectionDisplay? = null
     @Volatile private var touch: TouchMapper? = null
+    /** Read-only trial observation of the real head unit's focus messages, not assumed focus. */
+    @Volatile private var settingsTrialProjectedSince = -1L
+    private var settingsTrialRequested = false  // Main thread; at most once per connected CarSession.
     /** Overrides for this specific head unit from vehicles.json (density, margins…), matched at discovery. */
     @Volatile private var vehicleOverride: VehicleOverride? = null
     /** Who the head unit said it is, at discovery. */
@@ -728,6 +732,12 @@ class CarSession(
         }
 
         override fun onVideoFocusMessage(mode: VideoFocusMode, asked: Boolean) {
+            if (BuildConfig.SETTINGS_OFF_TRIAL) {
+                val projected = mode == VideoFocusMode.VIDEO_FOCUS_PROJECTED ||
+                    mode == VideoFocusMode.VIDEO_FOCUS_PROJECTED_NO_INPUT_FOCUS
+                if (!projected) settingsTrialProjectedSince = -1L
+                else if (settingsTrialProjectedSince < 0L) settingsTrialProjectedSince = SystemClock.uptimeMillis()
+            }
             DiagLog.add("video focus: car ${if (asked) "asks for" else "answers"} ${mode.name.removePrefix("VIDEO_FOCUS_")}")
             // The car shows the projection after all: the "hasn't shown AARE" status goes. Only the car's
             // own message counts, not the start a quirk makes without an answer (startVideoOnFocus).
@@ -942,17 +952,39 @@ class CarSession(
             }
         }
         display = pd
-        pd.show {
-            if (closed || encoder !== enc || video !== ch) null else
-                ch.projectionProgress()?.let {
-                    ProjectionOffSample(emittedFrames.get(), it.generation, it.writes, it.acks, it.ackless)
-                }
-        }
+        val presentationStarted = if (BuildConfig.SETTINGS_OFF_TRIAL) SystemClock.uptimeMillis() else -1L
+        pd.show(
+            progressWhileFocused = {
+                if (closed || encoder !== enc || video !== ch) null else
+                    ch.projectionProgress()?.let {
+                        ProjectionOffSample(emittedFrames.get(), it.generation, it.writes, it.acks, it.ackless)
+                    }
+            },
+            onRealScreenOff = if (BuildConfig.SETTINGS_OFF_TRIAL) {
+                { requestSettingsOffTrial(pd, enc, ch, presentationStarted) }
+            } else null,
+        )
         videoWatch.frameAt(SystemClock.elapsedRealtime())
         main.removeCallbacks(stallCheck)
         main.postDelayed(stallCheck, videoWatch.stallCheckMs)
         // A restarted stream (encoder error, new layout) while the car shows it.
         if (ch.focused) startVideoReports()
+    }
+
+    /** A one-shot drawing hint on the existing connection; never asks the car to change focus. */
+    private fun requestSettingsOffTrial(pd: ProjectionDisplay, enc: VideoEncoder, ch: VideoChannel, presentationStarted: Long) {
+        if (closed || display !== pd || encoder !== enc || video !== ch || aap.state != AapSession.State.RUNNING || !ch.opened) return
+        val now = SystemClock.uptimeMillis()
+        val focusedSince = settingsTrialProjectedSince
+        val currentMedia = ch.projectionProgress() ?: return
+        val stable = focusedSince >= 0 && now - focusedSince >= SettingsOffTrial.SETTLE_MS &&
+            now - presentationStarted >= SettingsOffTrial.SETTLE_MS
+        if (!runtime.allowsOwnSettingsOffTrial(now, stable, calibration.capturing, settingsTrialRequested)) return
+        if (ch.projectionProgress()?.generation != currentMedia.generation) return
+        if (!pd.invalidatePresentationNow()) return
+        settingsTrialRequested = true
+        enc.requestKeyFrame()
+        SupportLog.record(SupportEvent.PROJECTION_SETTINGS_OFF_REFRESH_REQUESTED)
     }
 
     /** An encoder that fails again and again ends the session rather than restart forever. */
