@@ -117,6 +117,7 @@ import net.prototux.aare.video.ProjectionDisplay
 import net.prototux.aare.video.VideoCodecKind
 import net.prototux.aare.video.VideoEncoder
 import java.io.ByteArrayOutputStream
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * One connection to a head unit, on the phone: AAP on one side, the car runtime (UI, hosted
@@ -711,6 +712,7 @@ class CarSession(
             DiagLog.add("video focus: ${if (projected) "projected" else "native"}")
             main.post {
                 if (projected) logNextKeyFrame = true
+                if (!projected) display?.cancelPhoneFrameSample()
                 encoder?.setSuspended(!projected)
                 // The encoder was paused while the car showed its own screen: time the stall check from here.
                 videoWatch.frameAt(SystemClock.elapsedRealtime())
@@ -878,10 +880,10 @@ class CarSession(
         val ch = video ?: return
         // lateinit: the sink below needs to know whether its encoder is still the current one.
         lateinit var enc: VideoEncoder
+        val emittedFrames = AtomicLong()
         enc = VideoEncoder(w, h, fps, kind = videoCodec, constantBitrate = settings.constantBitrateVideo,
             headersOnce = vehicleOverride?.videoHeadersOnce == true,
             softwareH264 = settings.forceH264 && settings.softwareH264Encoder, sink = object : VideoEncoder.Sink {
-            private var frames = 0
             // Per stream: a restart (new config, encoder error) starts again from the full bitrate.
             private val abr = BitrateController(VideoEncoder.defaultBitrate(w, h, fps)) { encoder?.setBitrate(it) }
             override fun onCodecConfig(data: ByteArray, offset: Int, length: Int) {
@@ -890,9 +892,9 @@ class CarSession(
                 ch.sendCodecConfig(data, offset, length)
             }
             override fun onFrame(data: ByteArray, offset: Int, length: Int, ptsUs: Long, keyFrame: Boolean) {
-                frames++
+                val frames = emittedFrames.incrementAndGet()
                 videoWatch.frameAt(SystemClock.elapsedRealtime())
-                if (frames == 1 || keyFrame && (frames < 100 || logNextKeyFrame) || frames % 600 == 0) {
+                if (frames == 1L || keyFrame && (frames < 100 || logNextKeyFrame) || frames % 600 == 0L) {
                     // In the verbose log: whether frames flow, and whether the car had given focus (a black screen).
                     if (keyFrame) logNextKeyFrame = false
                     net.prototux.aare.SessionAapLog.i("video frame $frames (${if (keyFrame) "key, " else ""}$length bytes), focused=${ch.focused}, dropped=${ch.droppedFrames}")
@@ -939,7 +941,7 @@ class CarSession(
             }
         }
         display = pd
-        pd.show()
+        pd.show { emittedFrames.get().takeIf { !closed && encoder === enc && ch.focused } }
         videoWatch.frameAt(SystemClock.elapsedRealtime())
         main.removeCallbacks(stallCheck)
         main.postDelayed(stallCheck, videoWatch.stallCheckMs)

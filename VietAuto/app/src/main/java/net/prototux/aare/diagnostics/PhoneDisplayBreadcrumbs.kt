@@ -23,10 +23,21 @@ internal class PhoneDisplayPowerLog(private val record: (SupportEvent) -> Unit) 
 }
 
 /** Passive observer scoped to an active car Presentation. All callbacks run on [main]. */
-internal class PhoneDisplayBreadcrumbs(private val displays: DisplayManager, private val main: Handler) :
-    DisplayManager.DisplayListener {
+internal class PhoneDisplayBreadcrumbs(
+    private val displays: DisplayManager,
+    private val main: Handler,
+    // Main projection only. Null if not focused, torn down or replaced.
+    private val framesWhileFocused: (() -> Long?)? = null,
+) : DisplayManager.DisplayListener {
     private var registered = false
     private val log = PhoneDisplayPowerLog { SupportLog.record(it) }
+    private val frameWindow = ProjectionOffFrameWindow()
+    private val finishFrameSample = Runnable {
+        // A delayed handler must not count the first frames after wake as screen-off frames.
+        val currentFrames = if (registered && isScreenOffOrSuspended(currentState()) == true)
+            framesWhileFocused?.invoke() else null
+        frameWindow.finish(currentFrames)?.let { SupportLog.record(it) }
+    }
 
     fun start() {
         if (registered) return
@@ -35,17 +46,35 @@ internal class PhoneDisplayBreadcrumbs(private val displays: DisplayManager, pri
     }
 
     fun stop() {
+        cancelFrameSample()
         if (!registered) return
         registered = false
         runCatching { displays.unregisterDisplayListener(this) }
     }
 
+    fun cancelFrameSample() {
+        main.removeCallbacks(finishFrameSample)
+        frameWindow.cancel()
+    }
+
+    private fun currentState(): Int? =
+        runCatching { displays.getDisplay(Display.DEFAULT_DISPLAY)?.state }.getOrNull()
+
     private fun sample() {
         if (!registered) return
-        // Read actual display state. isInteractive()/ACTION_SCREEN_OFF report device
-        // interactivity, which is not the same as the screen state (e.g. always-on display).
-        val state = runCatching { displays.getDisplay(Display.DEFAULT_DISPLAY)?.state }.getOrNull()
+        // Read actual display state, not isInteractive()/ACTION_SCREEN_OFF (e.g. always-on display).
+        val state = currentState()
         log.sample(state)
+        val count = framesWhileFocused ?: return
+        val off = isScreenOffOrSuspended(state)
+        if (off != true) main.removeCallbacks(finishFrameSample)
+        if (frameWindow.observe(off, count())) main.postDelayed(finishFrameSample, 1_750L)
+    }
+
+    private fun isScreenOffOrSuspended(state: Int?): Boolean? = when (state) {
+        Display.STATE_ON, Display.STATE_VR -> false
+        Display.STATE_OFF, Display.STATE_DOZE, Display.STATE_DOZE_SUSPEND, Display.STATE_ON_SUSPEND -> true
+        else -> null
     }
 
     override fun onDisplayChanged(displayId: Int) {
@@ -56,5 +85,10 @@ internal class PhoneDisplayBreadcrumbs(private val displays: DisplayManager, pri
         if (displayId == Display.DEFAULT_DISPLAY) sample()
     }
 
-    override fun onDisplayRemoved(displayId: Int) = Unit
+    override fun onDisplayRemoved(displayId: Int) {
+        if (displayId == Display.DEFAULT_DISPLAY) {
+            cancelFrameSample()
+            frameWindow.observe(null, null)
+        }
+    }
 }

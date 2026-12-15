@@ -64,14 +64,19 @@ class ProjectionDisplay(
     }
 
     /** Must be called on the main thread. */
-    fun show() {
+    fun show(framesWhileFocused: (() -> Long?)? = null) {
         val p = CarPresentation(context, display.display, content)
         p.show()
         presentation = p
         phoneDisplayBreadcrumbs?.stop()
         phoneDisplayBreadcrumbs = context.getSystemService(DisplayManager::class.java)?.let {
-            PhoneDisplayBreadcrumbs(it, main).also(PhoneDisplayBreadcrumbs::start)
+            PhoneDisplayBreadcrumbs(it, main, framesWhileFocused).also(PhoneDisplayBreadcrumbs::start)
         }
+    }
+
+    /** Stops an unfinished diagnostic interval if the head unit took back its screen. Main thread. */
+    fun cancelPhoneFrameSample() {
+        phoneDisplayBreadcrumbs?.cancelFrameSample()
     }
 
     /** Swaps the target surface (e.g. after the encoder restarted). */
