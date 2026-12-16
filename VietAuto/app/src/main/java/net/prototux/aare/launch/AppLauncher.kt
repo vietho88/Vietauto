@@ -108,6 +108,8 @@ class AppLauncher(private val context: Context, private val key: String, private
     /** Keyboard on the car screen (parked) or on the phone (driving): see [ILaunchHost.keyboardInCar]. */
     override fun keyboardInCar(inCar: Boolean) { runCatching { host?.keyboardInCar(inCar) } }
 
+    override fun refreshOutput() { runCatching { host?.refreshOutput() } }
+
     override fun resize(surface: Surface, width: Int, height: Int, dpi: Int) { runCatching { host?.resize(surface, width, height, dpi) } }
     override fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int) {
         runCatching { host?.touch(downTime, eventTime, action, x, y, pointerId) }

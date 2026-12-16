@@ -77,6 +77,7 @@ interface ILaunchHost {
 
     /** User-approved, fixed grant to this app only, for its debugging automation settings. */
     boolean grantDebugAutomationPermission() = 19;
+    void refreshOutput() = 20;
 
     /** Shizuku's user-service teardown call. */
     void destroy() = 16777114;

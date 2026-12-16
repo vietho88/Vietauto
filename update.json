@@ -1,9 +1,9 @@
 {
-  "version": "0.6.5",
-  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.6.5",
-  "notes": "# VietAuto 0.6.5\n\nKhi mở hoặc quay lại VietAuto, ứng dụng dùng khóa ADB đã lưu để tìm cổng hiện tại trên điện thoại trong tối đa 30 giây. Có thể cài đè bản 0.6.4. Không cần nhập lại mã nếu điện thoại vẫn tin cậy khóa đã ghép.\n\n- Cần bật Wi-Fi và gỡ lỗi không dây. Nếu đã đặt tắt gỡ lỗi khi rời xe, mở ứng dụng sẽ không tự bật lại gỡ lỗi. Tùy chọn khôi phục theo phiên xe vẫn hoạt động riêng.\n- **Ngắt và tạm dừng tự kết nối** dừng việc tự tìm khi mở ứng dụng. Để tiếp tục, chọn **Tìm và kết nối lại** và kết nối thành công.\n- Nếu hết thời gian, kiểm tra quyền mạng cục bộ hoặc nhập cổng hiện tại. Chỉ ghép lại nếu điện thoại đã quên khóa hoặc dữ liệu ứng dụng bị xóa.\n\nChưa thử trên S24 Ultra chạy One UI 9 và VF6 thực tế.\n",
-  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.6.5/VietAuto-VF6-0.6.5.apk",
-  "name": "VietAuto-VF6-0.6.5.apk",
-  "size": 30725138,
-  "sha256": "cbc30994a18b66a261d31dc1fc80ca6004d228cdfedfe5d427f424261fe3ec0d"
+  "version": "0.6.6",
+  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.6.6",
+  "notes": "# VietAuto 0.6.6\n\nTrong **Cài đặt → Màn hình đen OLED**, bật **AMOLED · Giữ hình trên xe** và cho phép hiển thị trên ứng dụng khác. Nếu vừa cấp quyền, tắt rồi bật lại công tắc. Tùy chọn OLED cũ được giữ khi cập nhật.\n\nSau 5 giây kết nối, lớp phủ đen giảm độ sáng và yêu cầu giữ điện thoại thức. **Điện thoại vẫn mở khóa khi lớp phủ hiện.** Giữ máy bên mình. Chạm đúp để gỡ lớp phủ. Ngắt xe, tắt màn hình hoặc bắt đầu phản chiếu toàn màn hình cũng gỡ lớp phủ.\n\nVietAuto không tự đánh thức điện thoại sau khi bấm nút nguồn. Khi mở khóa, ứng dụng thử gắn lại đầu ra hình ảnh của từng ô còn hoạt động mà không mở lại ứng dụng hoặc thay đổi bố cục. Lớp phủ có thể hiện lại sau 5 giây nếu vẫn bật tính năng.\n\n## Thử khi xe đang đỗ\n\n1. Mở hai ô, chẳng hạn bản đồ và nhạc. Chờ lâu hơn thời gian tự tắt màn hình của điện thoại và kiểm tra hình trên xe.\n2. Chạm đúp, khóa bằng nút nguồn rồi mở khóa. Kiểm tra cả hai ô và vị trí đường chia.\n3. Ngắt kết nối xe và kiểm tra màn hình điện thoại trở lại bình thường.\n\nHình có thể tạm mất khi khóa thật. Cơ chế này không khôi phục tiến trình đã bị Android đóng hoặc nội dung bị ứng dụng chặn chiếu. Chưa kiểm thử trên Galaxy S24 Ultra chạy One UI 9 và VF6 thực tế.\n",
+  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.6.6/VietAuto-VF6-0.6.6.apk",
+  "name": "VietAuto-VF6-0.6.6.apk",
+  "size": 30725137,
+  "sha256": "4b8ea8e96dfd6f8b4a87fa6736dba25f475143cdd975b40c8b3179fffa0c377a"
 }

@@ -20,6 +20,8 @@ import net.prototux.aare.DiagLog
 object PhoneMirror {
     private const val TAG = "AareMirror"
     private var display: VirtualDisplay? = null
+    var attached = false
+        private set
     private var owner: MediaProjection? = null
 
     /** Mirrors the phone screen into [surface] ([width]×[height] pixels). False without a usable consent. */
@@ -33,12 +35,16 @@ object PhoneMirror {
         if (d != null) {
             d.resize(width, height, dpi)
             d.surface = surface
+            attached = true
+            net.prototux.aare.display.OledShade.mirroringStarted()
             return true
         }
         return runCatching {
             display = projection.createVirtualDisplay("aare-phone-screen", width, height, dpi,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, null)
             owner = projection
+            attached = display != null
+            if (attached) net.prototux.aare.display.OledShade.mirroringStarted()
         }.onFailure {
             Log.w(TAG, "can't mirror the phone screen", it)
             DiagLog.add("phone screen: Android refused to mirror the screen: ${it.javaClass.simpleName}: ${it.message}")
@@ -47,10 +53,12 @@ object PhoneMirror {
 
     /** Stops drawing (the display stays, for the next [attach]). */
     fun detach() {
+        attached = false
         display?.surface = null
     }
 
     fun release() {
+        attached = false
         runCatching { display?.release() }
         display = null
         owner = null

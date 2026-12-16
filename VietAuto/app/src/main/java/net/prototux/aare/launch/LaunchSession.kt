@@ -18,6 +18,7 @@ interface LaunchHelper {
     fun start(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String, keepDisplayAwake: Boolean): Int
     fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String): Int
     fun keyboardInCar(inCar: Boolean)
+    fun refreshOutput() {}
     fun resize(surface: Surface, width: Int, height: Int, dpi: Int)
     fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int)
     fun key(eventTime: Long, action: Int, keyCode: Int)
@@ -151,6 +152,7 @@ internal class LaunchSession(
         synchronized(lock) {
             if (released) return
             released = true
+            live.remove(this)
             waiting = waiting + HelperCall.Step(::letGo)
         }
         helper.abandonConnect()
@@ -243,6 +245,13 @@ internal class LaunchSession(
     }
 
     companion object {
+        private val live = java.util.concurrent.CopyOnWriteArraySet<LaunchSession>()
+        fun refreshAfterUnlock() {
+            for (session in live) if (session.connected) session.post(HelperCall.Step {
+                if (session.connected) session.helper.refreshOutput()
+            })
+        }
+
         private const val STOP_TIMEOUT_MS = 3_000L
 
         /**
@@ -262,6 +271,7 @@ internal class LaunchSession(
             lateinit var session: LaunchSession
             val launcher = AppLauncher(context, key) { session.helperDied() }
             session = LaunchSession(launcher, packageName, HelperQueues.shared.of(key), Executor { handler.post(it) }, send, onDestinationLost, onHelperDied)
+            live.add(session)
             return session
         }
     }

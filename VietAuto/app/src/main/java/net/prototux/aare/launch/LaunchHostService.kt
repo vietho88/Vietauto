@@ -53,8 +53,7 @@ class LaunchHostService : ILaunchHost.Stub {
     @Volatile private var droppedLogged = false
     @Volatile private var keyboardInCar = false
     @Volatile private var displayWakeLock: PowerManager.WakeLock? = null
-    private var screenOffReceiver: BroadcastReceiver? = null
-    private var receiverContext: Context? = null
+
 
     constructor() : this(null)
 
@@ -113,7 +112,15 @@ class LaunchHostService : ILaunchHost.Stub {
         return displayId
     }
 
-    override fun resize(surface: Surface, width: Int, height: Int, dpi: Int) {
+    @Synchronized override fun refreshOutput() {
+        val vd = display ?: return
+        val output = vd.surface?.takeIf { it.isValid } ?: return
+        runCatching {
+            try { vd.surface = null } finally { vd.surface = output }
+        }.onFailure { Log.w(TAG, "Could not refresh display $displayId", it) }
+    }
+
+    @Synchronized override fun resize(surface: Surface, width: Int, height: Int, dpi: Int) {
         val vd = display ?: return dropped("resize")
         runCatching { vd.resize(width, height, dpi) }
         runCatching { vd.surface = surface }
@@ -204,12 +211,7 @@ class LaunchHostService : ILaunchHost.Stub {
         displayId.takeIf { display != null && it >= 0 }?.let { keyboard(it, inCar) }
     }
 
-    override fun stop() {
-        screenOffReceiver?.let { receiver ->
-            receiverContext?.let { context -> runCatching { context.unregisterReceiver(receiver) } }
-        }
-        screenOffReceiver = null
-        receiverContext = null
+    @Synchronized override fun stop() {
         displayWakeLock?.let { lock -> runCatching { if (lock.isHeld) lock.release() } }
         displayWakeLock = null
         display?.let { focusPhone(displayId); runCatching { it.release() } }
@@ -233,8 +235,7 @@ class LaunchHostService : ILaunchHost.Stub {
     // ---------------------------------------------------------------- privileged plumbing (reflection)
 
     /**
-     * Hold the hosted display awake. Some Android 17 devices still suspend it with the physical
-     * display, so wake the phone after a power-off event or when starting while it is already off.
+     * Hold the hosted display awake. Respect a manual phone lock.
      */
     // BlockedPrivateApi: this runs in the privileged helper, which exempts PowerManager from the
     // hidden API checks when it starts (exemptHiddenApis); lint only sees the app's target SDK.
@@ -257,37 +258,8 @@ class LaunchHostService : ILaunchHost.Stub {
             Log.i(TAG, "holding display wake lock for display $id")
         }.onFailure { Log.w(TAG, "display wake lock failed for display $id", it) }
 
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action == Intent.ACTION_SCREEN_OFF) wakePhysicalDisplay(id)
-            }
-        }
-        runCatching {
-            val filter = IntentFilter(Intent.ACTION_SCREEN_OFF)
-            if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
-            else @Suppress("UnspecifiedRegisterReceiverFlag") ctx.registerReceiver(receiver, filter)
-            screenOffReceiver = receiver
-            receiverContext = ctx
-        }.onFailure { Log.w(TAG, "could not watch physical screen state", it) }
-
-        val phoneIsAwake = runCatching {
-            ctx.getSystemService(PowerManager::class.java).isInteractive
-        }.getOrDefault(true)
-        if (!phoneIsAwake) wakePhysicalDisplay(id)
     }
 
-    private fun wakePhysicalDisplay(virtualDisplayId: Int) {
-        Thread {
-            runCatching {
-                Thread.sleep(500)
-                val r = PrivilegedCommand.Wakeup.run()
-                if (PrivilegedCommand.Wakeup.succeeded(r)) Log.i(TAG, "woke phone to keep display $virtualDisplayId active")
-                else Log.w(TAG, "phone wake failed for display $virtualDisplayId (${r.outcome}): ${r.output}")
-            }.onFailure { Log.w(TAG, "phone wake failed for display $virtualDisplayId", it) }
-        }.apply { name = "AARE-display-wakeup"; isDaemon = true }.start()
-    }
-
-    /** Build the virtual display. Trusted + its own display group lets an arbitrary app run and focus on it. */
     private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int): VirtualDisplay? {
         val dm = displayManager(ctx) ?: return null
         // Preferred flags for hosting a foreign app interactively; fall back to the plain public ones

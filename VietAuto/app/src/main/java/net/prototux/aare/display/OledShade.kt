@@ -26,6 +26,12 @@ import net.prototux.aare.service.ProjectionService
 /** A black overlay, not device sleep: the projected virtual displays can continue rendering. */
 object OledShade {
     private const val PREF = "oled_shade"
+    private var application: Context? = null
+    private var recovery: Job? = null
+    fun mirroringStarted() {
+        session?.cancel()
+        application?.let { hide(it) }
+    }
     private var view: View? = null
     private var started = false
     private var session: Job? = null
@@ -41,8 +47,37 @@ object OledShade {
         if (started) return
         started = true
         val app = context.applicationContext
+        application = app
+        val receiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                recovery?.cancel()
+                if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                    session?.cancel()
+                    hide(app)
+                    return
+                }
+                if (!connected) return
+                recovery = scope.launch {
+                    delay(450)
+                    if (!connected || app.getSystemService(KeyguardManager::class.java).isKeyguardLocked ||
+                        !app.getSystemService(PowerManager::class.java).isInteractive) return@launch
+                    net.prototux.aare.launch.LaunchSession.refreshAfterUnlock()
+                    if (enabled(app) && view == null) {
+                        session?.cancel()
+                        schedule(app)
+                    }
+                }
+            }
+        }
+        val filter = android.content.IntentFilter(Intent.ACTION_SCREEN_OFF).apply {
+            addAction(Intent.ACTION_USER_PRESENT)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        androidx.core.content.ContextCompat.registerReceiver(app, receiver, filter,
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         scope.launch {
             ProjectionService.state.map { it.connected }.distinctUntilChanged().collect {
+                recovery?.cancel()
                 connected = it
                 session?.cancel(); hide(app)
                 if (it && enabled(app)) schedule(app)
@@ -52,9 +87,9 @@ object OledShade {
     private fun schedule(context: Context) {
         session = scope.launch {
             delay(5000)
-            if (connected && enabled(context) && Settings.canDrawOverlays(context) &&
-                context.getSystemService(PowerManager::class.java).isInteractive &&
-                !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) show(context)
+            if (allowShade(connected, enabled(context), net.prototux.aare.mirror.PhoneMirror.attached,
+                    Settings.canDrawOverlays(context), context.getSystemService(PowerManager::class.java).isInteractive,
+                    context.getSystemService(KeyguardManager::class.java).isKeyguardLocked)) show(context)
         }
     }
     private fun show(context: Context) {
@@ -72,7 +107,7 @@ object OledShade {
         }
         val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
             if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.OPAQUE).apply { screenBrightness = 0f }
         runCatching { context.getSystemService(WindowManager::class.java).addView(shade, params); view = shade }
     }
@@ -88,11 +123,11 @@ fun OledShadeSettings() {
     val context = LocalContext.current
     var enabled by remember { mutableStateOf(OledShade.enabled(context)) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row { Text("Tự làm tối màn hình điện thoại khi kết nối xe", Modifier.weight(1f)); Switch(enabled, onCheckedChange = {
+        Row { Text("AMOLED · Giữ hình trên xe", Modifier.weight(1f)); Switch(enabled, onCheckedChange = {
             enabled = it; OledShade.enable(context, it)
             if (it && !Settings.canDrawOverlays(context)) context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
         }) }
-        Text("Sau 5 giây, phủ màn hình đen tuyền OLED để giảm ánh sáng và điện năng hiển thị. Chạm đúp để mở lại; tự gỡ lớp phủ khi ngắt xe. Không khóa điện thoại. Dùng với các ứng dụng chạy trong ô, không dùng khi phản chiếu toàn màn hình điện thoại.")
+        Text("Sau 5 giây, màn hình phủ đen và giữ điện thoại thức ở độ sáng thấp nhất. Điện thoại vẫn mở khóa. Chỉ dùng khi bạn giữ máy bên mình. Chạm đúp để mở lại; tự gỡ lớp phủ khi ngắt xe. Khóa bằng nút nguồn có thể làm ô tối. Sau khi mở khóa, VietAuto thử nối lại hình từng ô. Tạm ngừng lớp phủ khi phản chiếu toàn màn hình.")
         Text("Cần cho phép Hiện trên ứng dụng khác. Nếu vừa cấp quyền, hãy tắt/bật công tắc hoặc kết nối lại xe.")
     }
 }
