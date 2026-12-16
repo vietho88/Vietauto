@@ -13,6 +13,13 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
+import android.Manifest
+import android.os.Build
+import android.content.pm.PackageManager
 
 @Composable
 internal fun AdbSetup() {
@@ -24,6 +31,31 @@ internal fun AdbSetup() {
     var connectPort by remember { mutableStateOf("") }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var manual by remember { mutableStateOf(false) }
+    var connectOnly by remember { mutableStateOf(false) }
+    val discoveryMessage by AdbPairingService.message.collectAsState()
+    fun beginDiscovery() {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            message = "Cần bật thông báo VietAuto để nhập mã ghép đôi."
+            context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+            return
+        }
+        runCatching { AdbPairingService.begin(context, connectOnly) }
+            .onFailure { message = "Chưa bắt đầu được. Kiểm tra quyền thông báo và mạng cục bộ rồi thử lại." }
+    }
+    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
+        if (grants.values.all { it }) beginDiscovery()
+        else message = "Cần quyền thông báo và mạng lân cận để tìm ADB. Bạn có thể cấp lại trong Thông tin ứng dụng."
+    }
+    fun startDiscovery(connect: Boolean) {
+        if (Build.VERSION.SDK_INT < 30) { message = "Ghép đôi không dây cần Android 11 trở lên."; return }
+        connectOnly = connect
+        val needed = buildList {
+            if (Build.VERSION.SDK_INT >= 33) { add(Manifest.permission.POST_NOTIFICATIONS); add(Manifest.permission.NEARBY_WIFI_DEVICES) }
+            if (Build.VERSION.SDK_INT >= 37) add(Manifest.permission.ACCESS_LOCAL_NETWORK)
+        }.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
+        if (needed.isEmpty()) beginDiscovery() else permissionRequest.launch(needed.toTypedArray())
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Cầu nối ADB của VietAuto", style = MaterialTheme.typography.titleLarge)
         Text(when (state.phase) {
@@ -33,6 +65,19 @@ internal fun AdbSetup() {
             AdbPhase.PAIRED -> "Trạng thái: Chưa kết nối; nhập cổng để kết nối lại"
             AdbPhase.UNPAIRED -> "Trạng thái: Chưa ghép đôi"
         })
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Ghép đôi ngay trên điện thoại", style = MaterialTheme.typography.titleMedium)
+                Text("1. Bấm Ghép đôi bằng thông báo.\n2. Mở Gỡ lỗi không dây → Ghép nối thiết bị bằng mã.\n3. Kéo thanh thông báo xuống, chọn Nhập mã ghép đôi của VietAuto và gửi mã 6 số. App tự tìm cổng và kết nối.")
+                Button(onClick = { startDiscovery(false) }, enabled = !busy) { Text("Ghép đôi bằng thông báo") }
+                OutlinedButton(onClick = { startDiscovery(true) }, enabled = !busy) { Text("Đã ghép đôi: Tìm và kết nối lại") }
+                if (discoveryMessage.isNotEmpty()) Text(discoveryMessage)
+                Text("Cần bật Wi-Fi và Gỡ lỗi không dây. Không cần máy tính, root hoặc cài Shizuku. Sau khởi động lại, bấm Tìm và kết nối lại khi Gỡ lỗi không dây đã bật.")
+            }
+        }
+        OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }) { Text("Mở Gỡ lỗi không dây trong Cài đặt") }
+        TextButton(onClick = { manual = !manual }) { Text(if (manual) "Ẩn nhập cổng thủ công" else "Không tìm thấy? Nhập cổng thủ công") }
+        if (manual) {
         Text("Bật Tùy chọn nhà phát triển và Gỡ lỗi không dây. Mở Ghép nối thiết bị bằng mã, giữ cửa sổ đó mở và nhập cổng cùng mã 6 số.")
         OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }) { Text("Mở Tùy chọn nhà phát triển") }
         OutlinedTextField(pairingPort, { pairingPort = it.filter(Char::isDigit).take(5) }, label = { Text("Cổng ghép đôi") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
@@ -59,6 +104,7 @@ internal fun AdbSetup() {
                 busy = false
             }
         }) { Text("Kết nối ADB") }
+        }
         if (state.phase == AdbPhase.CONNECTED) OutlinedButton(onClick = { scope.launch(Dispatchers.IO) { AdbBridge.disconnect(context) } }) { Text("Ngắt cầu nối") }
         Button(enabled = !busy && state.phase == AdbPhase.CONNECTED, onClick = {
             busy = true
