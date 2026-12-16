@@ -242,7 +242,7 @@ internal fun LaunchedAppSurface(
                         model.send(LaunchEvent.SurfaceDestroyed)
                         return true
                     }
-                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                    override fun onSurfaceTextureUpdated(st: SurfaceTexture) { session.frameCount.incrementAndGet() }
                 }
             }
         },

@@ -51,9 +51,11 @@ object OledShade {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 recovery?.cancel()
+                net.prototux.aare.launch.LaunchSession.cancelSleepCheck()
                 if (intent.action == Intent.ACTION_SCREEN_OFF) {
                     session?.cancel()
                     hide(app)
+                    if (connected) recovery = scope.launch { net.prototux.aare.launch.LaunchSession.checkSleep() }
                     return
                 }
                 if (!connected) return
@@ -78,6 +80,7 @@ object OledShade {
         scope.launch {
             ProjectionService.state.map { it.connected }.distinctUntilChanged().collect {
                 recovery?.cancel()
+                net.prototux.aare.launch.LaunchSession.cancelSleepCheck()
                 connected = it
                 session?.cancel(); hide(app)
                 if (it && enabled(app)) schedule(app)
@@ -121,8 +124,25 @@ object OledShade {
 @Composable
 fun OledShadeSettings() {
     val context = LocalContext.current
+    val settings = remember { net.prototux.aare.Settings(context) }
+    var independent by remember { mutableStateOf(settings.standaloneKeepScreenAwake) }
+    val reports by net.prototux.aare.launch.LaunchSession.lastSleep.collectAsState()
     var enabled by remember { mutableStateOf(OledShade.enabled(context)) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row {
+            Text("Giữ từng màn hình ảo hoạt động", Modifier.weight(1f))
+            Switch(independent, onCheckedChange = {
+                independent = it
+                settings.standaloneKeepScreenAwake = it
+            })
+        }
+        Text("Thử nghiệm · Mở lại các ô sau khi đổi. Có thể tăng hao pin và để nội dung ứng dụng hiện trên xe khi điện thoại khóa. Android có thể tạm dừng hình.")
+        if (reports.isNotEmpty()) {
+            Text("Lần tắt màn hình gần nhất", style = MaterialTheme.typography.titleMedium)
+            reports.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            Text("Đo trong khoảng 5 giây đầu. Hình tĩnh có thể không tạo khung mới. Số khung không xác nhận nội dung hình.", style = MaterialTheme.typography.bodySmall)
+        }
+        HorizontalDivider()
         Row { Text("AMOLED · Giữ hình trên xe", Modifier.weight(1f)); Switch(enabled, onCheckedChange = {
             enabled = it; OledShade.enable(context, it)
             if (it && !Settings.canDrawOverlays(context)) context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))

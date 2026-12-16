@@ -52,6 +52,8 @@ class LaunchHostService : ILaunchHost.Stub {
     /** Input with no display to take it was logged, once until the next display. */
     @Volatile private var droppedLogged = false
     @Volatile private var keyboardInCar = false
+    private var separateGroup = false
+    private var keepRequested = false
     @Volatile private var displayWakeLock: PowerManager.WakeLock? = null
 
 
@@ -86,7 +88,8 @@ class LaunchHostService : ILaunchHost.Stub {
         val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
         shown(vd, width, height)
         keyboard(displayId, keyboardInCar)
-        if (keepDisplayAwake) enableKeepAwakeFallback(ctx, displayId)
+        keepRequested = keepDisplayAwake && separateGroup
+        if (keepRequested) enableKeepAwakeFallback(ctx, displayId)
         if (!launch(ctx, packageName, displayId)) {
             // No empty display, which the car would show as a black screen: the caller says why instead.
             Log.w(TAG, "created display ${displayId} but could not launch $packageName on it")
@@ -110,6 +113,26 @@ class LaunchHostService : ILaunchHost.Stub {
             return LaunchCode.NOT_STARTED
         }
         return displayId
+    }
+
+    @Synchronized override fun inspectOutput(retry: Boolean): String {
+        val vd = display ?: return "Ô đã đóng"
+        val d = vd.display
+        val valid = d.isValid && vd.surface?.isValid == true
+        val on = d.state == android.view.Display.STATE_ON
+        fun held() = displayWakeLock?.isHeld == true
+        if (shouldRetryDisplay(retry, keepRequested, valid, on, held())) {
+            if (!held()) callerContext()?.let { enableKeepAwakeFallback(it, displayId) }
+            if (!on && held()) refreshOutput()
+        }
+        val mode = if (separateGroup) "yêu cầu nhóm riêng" else "nhóm mặc định"
+        val power = when {
+            !valid -> "mất bề mặt"
+            on -> "đang bật"
+            else -> "chưa bật"
+        }
+        val wake = if (held()) "đang giữ thức" else "không giữ thức"
+        return "Màn $displayId · $mode · $power · $wake"
     }
 
     @Synchronized override fun refreshOutput() {
@@ -214,6 +237,8 @@ class LaunchHostService : ILaunchHost.Stub {
     @Synchronized override fun stop() {
         displayWakeLock?.let { lock -> runCatching { if (lock.isHeld) lock.release() } }
         displayWakeLock = null
+        keepRequested = false
+        separateGroup = false
         display?.let { focusPhone(displayId); runCatching { it.release() } }
         display = null
         displayId = -1
@@ -264,11 +289,14 @@ class LaunchHostService : ILaunchHost.Stub {
         val dm = displayManager(ctx) ?: return null
         // Preferred flags for hosting a foreign app interactively; fall back to the plain public ones
         // if the framework rejects the hidden bits for this uid/version.
-        for (flags in intArrayOf(FULL_FLAGS, FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY)) {
+        for (flags in intArrayOf(FULL_FLAGS, FULL_FLAGS and FLAG_ALWAYS_UNLOCKED.inv(), FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY)) {
             val vd = runCatching { dm.createVirtualDisplay("VietAuto app", w, h, dpi.coerceAtLeast(120), surface, flags) }
                 .onFailure { Log.w(TAG, "createVirtualDisplay(flags=$flags) failed: ${it.message}") }
                 .getOrNull()
-            if (vd != null) return vd
+            if (vd != null) {
+                separateGroup = flags and FLAG_OWN_DISPLAY_GROUP != 0
+                return vd
+            }
         }
         return null
     }

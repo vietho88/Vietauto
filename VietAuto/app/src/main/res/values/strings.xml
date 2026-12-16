@@ -786,8 +786,8 @@
     <string name="standalone_section_warning">Ứng dụng điện thoại chạy qua Shizuku. Khả năng hiển thị phụ thuộc từng ứng dụng và điện thoại. Video sử dụng khi xe đỗ.</string>
     <string name="standalone_toggle_title">Mở ứng dụng điện thoại trên xe</string>
     <string name="standalone_toggle_subtitle">Bật để chọn bố cục và ứng dụng cho từng ô.</string>
-    <string name="standalone_keep_awake_title">Giữ điện thoại thức khi chạy ứng dụng</string>
-    <string name="standalone_keep_awake_subtitle">Dùng nếu màn hình ảo bị dừng khi điện thoại tắt màn hình; tiêu thụ thêm pin.</string>
+    <string name="standalone_keep_awake_title">Giữ từng màn hình ảo hoạt động</string>
+    <string name="standalone_keep_awake_subtitle">Thử nghiệm khi khóa máy. Nội dung có thể vẫn hiện trên xe. Mở lại các ô sau khi đổi.</string>
     <string name="standalone_need_root">Khởi động Shizuku và cấp quyền cho VietAuto trong phần Âm thanh, sau đó quay lại.</string>
     <string name="standalone_not_native">Ứng dụng điện thoại</string>
     <string name="standalone_starting">Đang mở ứng dụng…</string>

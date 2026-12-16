@@ -18,6 +18,7 @@ interface LaunchHelper {
     fun start(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String, keepDisplayAwake: Boolean): Int
     fun startAssistant(surface: Surface, width: Int, height: Int, dpi: Int, pkg: String): Int
     fun keyboardInCar(inCar: Boolean)
+    fun inspectOutput(retry: Boolean): String = ""
     fun refreshOutput() {}
     fun resize(surface: Surface, width: Int, height: Int, dpi: Int)
     fun touch(downTime: Long, eventTime: Long, action: Int, x: Float, y: Float, pointerId: Int)
@@ -63,6 +64,7 @@ internal class LaunchSession(
     private val stopTimeoutMs: Long = STOP_TIMEOUT_MS,
     private val releaseSurface: (Surface) -> Unit = Surface::release,
 ) {
+    val frameCount = java.util.concurrent.atomic.AtomicLong()
     private val lock = Any()
     /** The calls not yet made, oldest first. [queue] holds one [next] for each. Guarded by [lock]. */
     private var waiting = emptyList<HelperCall>()
@@ -246,6 +248,43 @@ internal class LaunchSession(
 
     companion object {
         private val live = java.util.concurrent.CopyOnWriteArraySet<LaunchSession>()
+        private val readings = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
+        val lastSleep: kotlinx.coroutines.flow.StateFlow<List<String>> = readings
+        private val epoch = java.util.concurrent.atomic.AtomicLong()
+        fun cancelSleepCheck() { epoch.incrementAndGet() }
+
+        suspend fun checkSleep() {
+            val token = epoch.incrementAndGet()
+            val panes = live.filter { it.connected && it.packageName.isNotEmpty() }
+            readings.value = emptyList()
+            kotlinx.coroutines.delay(800)
+            val initial = panes.map { it.frameCount.get() }
+            val rows = MutableList(panes.size) { "Ô ${it + 1} · đang đo" }
+            val handler = Handler(Looper.getMainLooper())
+            for (pass in 1..2) {
+                kotlinx.coroutines.delay(if (pass == 1) 700L else 3500L)
+                if (epoch.get() != token) return
+                if (pass == 2) {
+                    rows.indices.forEach { rows[it] = "Ô ${it + 1} · chưa nhận phản hồi cuối" }
+                    readings.value = rows.toList()
+                }
+                panes.forEachIndexed { i, pane ->
+                    val frames = pane.frameCount.get() - initial[i]
+                    pane.post(HelperCall.Step {
+                        if (epoch.get() == token && pane.connected) {
+                            val info = pane.helper.inspectOutput(pass == 1)
+                            handler.post {
+                                if (epoch.get() == token) {
+                                    rows[i] = "${pane.packageName} · $frames khung hình\n$info"
+                                    readings.value = rows.toList()
+                                }
+                            }
+                        }
+                    })
+                }
+            }
+        }
+
         fun refreshAfterUnlock() {
             for (session in live) if (session.connected) session.post(HelperCall.Step {
                 if (session.connected) session.helper.refreshOutput()
