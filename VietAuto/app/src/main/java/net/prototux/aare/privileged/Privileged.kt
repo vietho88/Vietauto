@@ -63,7 +63,7 @@ object Privileged {
         rootAllowed = Root.allowed(context),
         rootFound = Root.found(),
         rootRefused = suRefused,
-    )
+    ).copy(adb = net.prototux.aare.adb.AdbBridge.isConnected(context))
 
     // --- watching: Shizuku's listeners, added for the first watcher and removed after the last ---
     private val lock = Any()

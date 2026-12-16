@@ -16,6 +16,7 @@ object CaptureOrder {
         val root: Boolean,
         /** A screen-capture consent is held, on Android 10+ (capturing other apps' sound came then). */
         val playbackCapture: Boolean,
+        val adb: Boolean = false,
     )
 
     /** What one car channel does. */
@@ -29,16 +30,17 @@ object CaptureOrder {
     }
 
     /** The audio-policy methods: music and navigation voice apart, each channel with its usages. */
-    val POLICY = setOf(CaptureMethod.AUDIO_POLICY, CaptureMethod.SHIZUKU_POLICY, CaptureMethod.ROOT_POLICY)
+    val POLICY = setOf(CaptureMethod.ADB_POLICY, CaptureMethod.AUDIO_POLICY, CaptureMethod.SHIZUKU_POLICY, CaptureMethod.ROOT_POLICY)
 
     /**
      * The methods whose failure also moves the other channel to the next method: the next one may
      * be a mixed stream, which needs the media channel alone, or navigation voice would play twice.
      */
-    val FAILURE_MOVES_BOTH = setOf(CaptureMethod.SHIZUKU_POLICY, CaptureMethod.ROOT_POLICY)
+    val FAILURE_MOVES_BOTH = setOf(CaptureMethod.ADB_POLICY, CaptureMethod.SHIZUKU_POLICY, CaptureMethod.ROOT_POLICY)
 
     /** The order automatic tries: root ahead of Shizuku (owner's choice), each splitting before mixing. */
     val ORDER = listOf(
+        CaptureMethod.ADB_POLICY,
         CaptureMethod.AUDIO_POLICY,
         CaptureMethod.ROOT_POLICY,
         CaptureMethod.SHIZUKU_POLICY,
@@ -48,6 +50,7 @@ object CaptureOrder {
 
     /** What [method] records with in [env]: any one of them is enough ([offers]), and worth another try when it arrives ([CaptureReplan]). */
     fun means(env: Env, method: CaptureMethod): List<Boolean> = when (method) {
+        CaptureMethod.ADB_POLICY -> listOf(env.adb)
         CaptureMethod.AUDIO_POLICY -> listOf(env.privileged)
         CaptureMethod.ROOT_POLICY -> listOf(env.root)
         CaptureMethod.SHIZUKU_POLICY -> listOf(env.shizuku)

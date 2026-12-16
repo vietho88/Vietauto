@@ -76,7 +76,9 @@ class ShizukuSetupClient(context: Context) {
     private fun <T> withHelper(block: (IShellSetup) -> T): T? {
         if (!Privileged.now(context).setupGrants) return null
         val args = ShizukuHelper.args(context, ShellSetupService::class.java, "setup")
-        val binding = HelperBinding(ShizukuHelper(args, IShellSetup.Stub::asInterface, remove = true))
+        val binding = if (net.prototux.aare.adb.AdbBridge.isConnected(context))
+            HelperBinding(net.prototux.aare.adb.AdbHelperTransport(context, net.prototux.aare.adb.AdbSetupMain::class.java.name, net.prototux.aare.adb.AdbSetupMain.ACTION, IShellSetup.Stub::asInterface))
+        else HelperBinding(ShizukuHelper(args, IShellSetup.Stub::asInterface, remove = true))
         try {
             val s = binding.connect(8_000)
             if (s == null) {

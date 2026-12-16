@@ -1,0 +1,98 @@
+package net.prototux.aare.display
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
+import android.os.PowerManager
+import android.app.KeyguardManager
+import android.provider.Settings
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.graphics.PixelFormat
+import androidx.compose.material3.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import net.prototux.aare.service.ProjectionService
+
+/** A black overlay, not device sleep: the projected virtual displays can continue rendering. */
+object OledShade {
+    private const val PREF = "oled_shade"
+    private var view: View? = null
+    private var started = false
+    private var session: Job? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var connected = false
+    fun enabled(context: Context) = context.getSharedPreferences(PREF, 0).getBoolean("enabled", false)
+    fun enable(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREF, 0).edit().putBoolean("enabled", enabled).apply()
+        session?.cancel(); hide(context)
+        if (enabled && connected) schedule(context.applicationContext)
+    }
+    fun start(context: Context) {
+        if (started) return
+        started = true
+        val app = context.applicationContext
+        scope.launch {
+            ProjectionService.state.map { it.connected }.distinctUntilChanged().collect {
+                connected = it
+                session?.cancel(); hide(app)
+                if (it && enabled(app)) schedule(app)
+            }
+        }
+    }
+    private fun schedule(context: Context) {
+        session = scope.launch {
+            delay(5000)
+            if (connected && enabled(context) && Settings.canDrawOverlays(context) &&
+                context.getSystemService(PowerManager::class.java).isInteractive &&
+                !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked) show(context)
+        }
+    }
+    private fun show(context: Context) {
+        if (view != null) return
+        val detector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent) = true
+            override fun onDoubleTap(e: MotionEvent): Boolean { hide(context); return true }
+        })
+        val shade = View(context).apply {
+            setBackgroundColor(Color.BLACK)
+            contentDescription = "Màn hình đen tiết kiệm pin; chạm đúp để mở lại"
+            setOnTouchListener { _, event -> detector.onTouchEvent(event); true }
+            setOnClickListener { hide(context) } // accessibility click is an escape path
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }
+        val params = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+            if (android.os.Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.OPAQUE).apply { screenBrightness = 0f }
+        runCatching { context.getSystemService(WindowManager::class.java).addView(shade, params); view = shade }
+    }
+    private fun hide(context: Context) {
+        val old = view ?: return
+        view = null
+        runCatching { context.getSystemService(WindowManager::class.java).removeView(old) }
+    }
+}
+
+@Composable
+fun OledShadeSettings() {
+    val context = LocalContext.current
+    var enabled by remember { mutableStateOf(OledShade.enabled(context)) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row { Text("Tự làm tối màn hình điện thoại khi kết nối xe", Modifier.weight(1f)); Switch(enabled, onCheckedChange = {
+            enabled = it; OledShade.enable(context, it)
+            if (it && !Settings.canDrawOverlays(context)) context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
+        }) }
+        Text("Sau 5 giây, phủ màn hình đen tuyền OLED để giảm ánh sáng và điện năng hiển thị. Chạm đúp để mở lại; tự gỡ lớp phủ khi ngắt xe. Không khóa điện thoại. Dùng với các ứng dụng chạy trong ô, không dùng khi phản chiếu toàn màn hình điện thoại.")
+        Text("Cần cho phép Hiện trên ứng dụng khác. Nếu vừa cấp quyền, hãy tắt/bật công tắc hoặc kết nối lại xe.")
+    }
+}

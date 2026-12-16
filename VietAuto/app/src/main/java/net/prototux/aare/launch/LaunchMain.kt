@@ -32,7 +32,7 @@ object LaunchMain {
         // Serves AARE's uid only: without it, no helper (AARE sees no binder come).
         val appUid = ctx?.let { HelperCaller.ofPackage(it, appPackage) } ?: HelperCaller.UNKNOWN
         if (ctx == null || appUid == HelperCaller.UNKNOWN) { System.err.println("no uid for $appPackage"); return }
-        RootHandover.handBack(ctx, ACTION_HOST, appPackage, token, LaunchHostService(null, appUid))
+        RootHandover.handBack(if (android.os.Process.myUid() == 2000) net.prototux.aare.audio.ShellContext(ctx) else ctx, ACTION_HOST, appPackage, token, LaunchHostService(null, appUid))
         RootHandover.exitWithApp()
         Looper.loop()
     }

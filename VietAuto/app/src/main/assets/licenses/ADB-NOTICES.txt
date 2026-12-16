@@ -1,0 +1,27 @@
+VietAuto ADB integration dependencies (unmodified upstream libraries)
+
+LibADB Android 3.1.1, Copyright Muntashir Al-Islam and contributors.
+https://github.com/MuntashirAkon/libadb-android/tree/3.1.1
+Commit c849886ebc6d48e7b46d967e78a6bb65c90c3b74
+GPL-3.0-or-later OR Apache-2.0; the Apache-2.0 option is used here.
+Some files also carry BSD-3-Clause, including Copyright 2013 Cameron Gutman
+and Copyright 2020 Sam Palmer. See bundled LibADB-COPYING.txt and license texts.
+
+spake2-java / spake2-android 2.2.1, LGPL-3.0.
+Corresponding source and build instructions:
+https://github.com/MuntashirAkon/spake2-java/tree/2.2.1
+See Spake2-LICENSE.txt and GPL-3.0-or-later (LGPL refers to GPL v3).
+
+Conscrypt Android 2.5.2, Copyright The Conscrypt Authors, Apache-2.0.
+Source and notices: https://github.com/google/conscrypt/tree/2.5.2
+See Conscrypt-LICENSE.txt, including its bundled third-party notices.
+
+Bouncy Castle bcprov-jdk15to18 1.81, Copyright The Legion of the Bouncy Castle Inc.
+Source: https://github.com/bcgit/bc-java/tree/r1rv81
+See BouncyCastle-LICENSE.html.
+
+VietAuto source and Gradle dependency declarations are distributed with the release.
+Libraries have not been modified. Users may rebuild VietAuto with replacement
+versions of these libraries using the provided Gradle project.
+
+Additional LibADB notices: Copyright 2020 南宫雪珊; Copyright 2022 Muntashir Al-Islam (AdbMdns); Copyright 2013 Google Inc. (PRNGFixes, MIT).

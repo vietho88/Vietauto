@@ -42,6 +42,7 @@ interface PcmSource {
 /** How AARE captures the phone's audio, best first. [label] is for the log, [title] for the screen. */
 enum class CaptureMethod(val label: String, @StringRes val title: Int) {
     /** Android Auto's own way: an audio policy (privileged app, see tools/magisk). Music and navigation voice apart. */
+    ADB_POLICY("VietAuto ADB", R.string.audio_method_adb),
     AUDIO_POLICY("System audio routing (like Android Auto)", R.string.audio_method_policy),
     /** The same audio policy, registered by a Shizuku (adb rights) process: the shell holds MODIFY_AUDIO_ROUTING. */
     SHIZUKU_POLICY("Shizuku, music and navigation apart (like Android Auto)", R.string.audio_method_shizuku_policy),
@@ -71,6 +72,7 @@ object CaptureMethods {
             shizukuInstalled = runCatching { context.packageManager.getPackageInfo(SHIZUKU_PACKAGE, 0) }.isSuccess,
             shizukuRunning = privileged.shizukuRunning,
             shizukuAllowed = privileged.shizukuReady,
+            adb = privileged.adb,
             consent = playbackConsent,
         )
 
@@ -80,6 +82,7 @@ object CaptureMethods {
     fun env(context: Context, playbackConsent: Boolean): CaptureOrder.Env {
         val p = Privileged.now(context)
         return CaptureOrder.Env(
+            adb = p.adb && Build.VERSION.SDK_INT >= 31,
             privileged = Capability.PRIVILEGED_AUDIO.granted(context),
             shizuku = p.audioShizuku,
             root = p.audioRoot,
@@ -432,3 +435,15 @@ internal fun behaviorToRestore(before: Int): Int = if (before == DEVICE_VOLUME_B
 
 private const val DEVICE_VOLUME_BEHAVIOR_VARIABLE = 0
 private const val DEVICE_VOLUME_BEHAVIOR_FULL = 1
+
+internal object AdbAudio : AudioHelper {
+    override val name = "VietAuto ADB"
+    private val lease = HelperLease<Context, IShellAudio>(
+        newBinding = { context -> HelperBinding(net.prototux.aare.adb.AdbHelperTransport(context,
+            SuAudioMain::class.java.name, SuAudioMain.ACTION, IShellAudio.Stub::asInterface)) },
+        timeoutMs = 12_000,
+        available = { net.prototux.aare.adb.AdbBridge.isConnected(it) },
+    )
+    override fun acquire(context: Context): IShellAudio? = lease.acquire(context)
+    override fun release(service: IShellAudio) = lease.release(service)
+}

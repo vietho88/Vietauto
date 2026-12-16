@@ -19,8 +19,10 @@ object CaptureStatus {
         val shizukuAllowed: Boolean,
         /** A screen-capture consent is held. */
         val consent: Boolean,
+        val adb: Boolean = false,
     ) {
         val env: CaptureOrder.Env get() = CaptureOrder.Env(
+            adb = adb && sdk >= S,
             privileged = privileged,
             shizuku = sdk >= S && shizukuRunning && shizukuAllowed,
             root = sdk >= S && rootAllowed,
@@ -109,6 +111,7 @@ object CaptureStatus {
             else -> null
         }
         return when (m) {
+            CaptureMethod.ADB_POLICY -> setUp(Reason.NO_CONSENT)
             CaptureMethod.AUDIO_POLICY -> none(Reason.NOT_SYSTEM_APP)
             CaptureMethod.ROOT_POLICY -> root ?: none(Reason.NOT_ROOTED)
             CaptureMethod.SHIZUKU_POLICY -> shizuku ?: none(Reason.SHIZUKU_NOT_INSTALLED)

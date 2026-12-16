@@ -17,6 +17,8 @@ class AareApp : Application() {
         // First, before anything writes a setting: it tells a new install from an update.
         Settings(this).settleDefaults()
         DiagLog.init(this)
+        net.prototux.aare.display.OledShade.start(this)
+        net.prototux.aare.adb.AdbBridge.start(this)
         net.prototux.aare.debugcontrol.DebugAutomation.start(this)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Settings(this).developerMode) DevLog.start(this)
     }

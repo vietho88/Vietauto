@@ -57,7 +57,9 @@ class AppLauncher(private val context: Context, private val key: String, private
     }
 
     private fun newBinding(): HelperBinding<ILaunchHost> {
-        val transport: HelperTransport<ILaunchHost> = if (Privileged.now(context).launcherShizuku) {
+        val transport: HelperTransport<ILaunchHost> = if (net.prototux.aare.adb.AdbBridge.isConnected(context)) {
+            net.prototux.aare.adb.AdbHelperTransport(context, LaunchMain::class.java.name, LaunchMain.ACTION_HOST, ILaunchHost.Stub::asInterface)
+        } else if (Privileged.now(context).launcherShizuku) {
             val name = helperName(key)
             ShizukuHelper(ShizukuHelper.args(context, LaunchHostService::class.java, name, tag = name), ILaunchHost.Stub::asInterface, remove = true)
         } else {

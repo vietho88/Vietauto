@@ -26,6 +26,7 @@ data class PrivilegedState(
      * root counts as unavailable until the user asks for it again or AARE starts again. Not stored.
      */
     val rootRefused: Boolean = false,
+    val adb: Boolean = false,
 ) {
     /** Root can be used now: allowed, and not refused since. Every root gate starts from this. */
     val rootUsable: Boolean get() = rootAllowed && !rootRefused
@@ -69,7 +70,7 @@ data class PrivilegedState(
     val launcherRoot: Boolean get() = audioRoot
 
     /** The app launcher by either path. */
-    val appLauncher: Boolean get() = launcherShizuku || launcherRoot
+    val appLauncher: Boolean get() = launcherShizuku || launcherRoot || (adb && sdk >= 31)
 
     /** Switching the phone's location on and off for a drive: it runs in the launcher's helper, so its gate. */
     val locationSwitch: Boolean get() = appLauncher
@@ -91,7 +92,7 @@ data class PrivilegedState(
     val bluetoothPairing: Boolean get() = audioShizuku
 
     /** The setup grants through Shizuku (AARE's permissions, notification access, the other projection app): any version. */
-    val setupGrants: Boolean get() = shizukuReady
+    val setupGrants: Boolean get() = shizukuReady || adb
 
     companion object {
         /**

@@ -461,6 +461,7 @@ private fun whyText(e: CaptureStatus.Entry): String = when (e.state) {
 
 /** What each method needs, as tags. */
 private fun tags(m: CaptureMethod): List<Int> = when (m) {
+    CaptureMethod.ADB_POLICY -> listOf(R.string.audio_tag_android12)
     CaptureMethod.AUDIO_POLICY -> emptyList()
     CaptureMethod.ROOT_POLICY -> listOf(R.string.audio_tag_root, R.string.audio_tag_android12)
     CaptureMethod.SHIZUKU_POLICY -> listOf(R.string.audio_tag_shizuku, R.string.audio_tag_android12)

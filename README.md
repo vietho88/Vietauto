@@ -1,5 +1,9 @@
 # VietAuto VF6
 
+Bản thử nghiệm **0.6.0 beta 1** bổ sung cầu nối ADB tích hợp cho mở app, cấp quyền và âm thanh, cùng màn đen OLED tự hiện sau 5 giây kết nối xe. [Hướng dẫn cài đặt và thử nghiệm](docs/ADB-BETA-0.6.0.md). Chưa kiểm chứng trên VF6/S24 Ultra thực tế; ghép đôi và kết nối lại ADB còn thủ công.
+
+[Tải bản thử nghiệm 0.6.0 beta 1](https://github.com/vietho88/Vietauto/releases/tag/v0.6.0-beta1). Luồng cập nhật ổn định vẫn ở 0.5.0.
+
 App điện thoại Android kết nối Android Auto của VinFast VF6, chia màn hình 1–4 ô và chọn app trong điện thoại bằng Shizuku. Thiết kế và nhóm tính năng tham khảo TPlay; mã nền tảng từ AARE (GPL-3.0).
 
 Bản 0.5.0 bổ sung thanh dock tùy chỉnh: bốn cạnh, bốn cỡ, ba kiểu nền, tự ẩn/nút nổi, kéo sắp xếp hai nhóm và lối tắt tổ hợp ứng dụng. Có xem trước trên điện thoại, lưu cấu hình và cập nhật cài đè từ 0.4.4 bằng cùng khóa ký.

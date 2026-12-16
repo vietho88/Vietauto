@@ -1,0 +1,33 @@
+package net.prototux.aare.adb
+
+/** Separate pairing, authenticated connection and verified helpers: none implies the next. */
+enum class AdbPhase { UNPAIRED, PAIRING, PAIRED, CONNECTING, CONNECTED }
+enum class AdbHelper { LAUNCHER, AUDIO, SETUP }
+
+data class AdbBridgeState(
+    val phase: AdbPhase = AdbPhase.UNPAIRED,
+    val helpers: Set<AdbHelper> = emptySet(),
+) {
+    val launcherReady get() = phase == AdbPhase.CONNECTED && AdbHelper.LAUNCHER in helpers
+    val audioReady get() = phase == AdbPhase.CONNECTED && AdbHelper.AUDIO in helpers
+    val setupReady get() = phase == AdbPhase.CONNECTED && AdbHelper.SETUP in helpers
+
+    fun pairingStarted() = copy(phase = AdbPhase.PAIRING, helpers = emptySet())
+    fun pairingFinished(success: Boolean) = copy(phase = if (success) AdbPhase.PAIRED else AdbPhase.UNPAIRED, helpers = emptySet())
+    fun connecting() = if (phase == AdbPhase.PAIRED) copy(phase = AdbPhase.CONNECTING, helpers = emptySet()) else this
+    fun connected() = if (phase == AdbPhase.CONNECTING) copy(phase = AdbPhase.CONNECTED, helpers = emptySet()) else this
+    fun helperResult(helper: AdbHelper, ready: Boolean): AdbBridgeState {
+        if (phase != AdbPhase.CONNECTED) return this
+        return copy(helpers = if (ready) helpers + helper else helpers - helper)
+    }
+    /** Losing the session invalidates every Binder, not the stored pairing identity. */
+    fun disconnected() = copy(phase = if (phase == AdbPhase.UNPAIRED || phase == AdbPhase.PAIRING) AdbPhase.UNPAIRED else AdbPhase.PAIRED,
+        helpers = emptySet())
+    fun forget() = AdbBridgeState()
+}
+
+/** Wireless-debugging ports are distinct; codes are never retained in state or logs. */
+object AdbPairingInput {
+    fun validPort(value: String): Boolean = value.toIntOrNull()?.let { it in 1..65535 } == true && value.all(Char::isDigit)
+    fun validCode(value: String): Boolean = value.length == 6 && value.all { it in '0'..'9' }
+}

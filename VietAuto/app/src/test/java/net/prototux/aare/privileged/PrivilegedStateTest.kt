@@ -8,6 +8,14 @@ import org.junit.Test
 
 /** The privileged state and each feature's gate, as they were before they were gathered in one place. */
 class PrivilegedStateTest {
+    @Test fun adbEnablesLauncherAndSetupWithoutShizukuOrRoot() {
+        val connected = PrivilegedState(31, false, false, false, false, adb = true)
+        assertTrue(connected.appLauncher)
+        assertTrue(connected.setupGrants)
+        assertFalse(connected.shizukuReady)
+        assertFalse(connected.copy(adb = false).appLauncher)
+        assertFalse(connected.copy(sdk = 30).appLauncher)
+    }
     private fun state(sdk: Int, running: Boolean = false, allows: Boolean = false, root: Boolean = false) =
         PrivilegedState.read(sdk, running = { running }, allows = { allows }, rootAllowed = root, rootFound = false)
 

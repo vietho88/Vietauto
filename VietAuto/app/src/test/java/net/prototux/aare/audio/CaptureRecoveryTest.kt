@@ -1,6 +1,7 @@
 package net.prototux.aare.audio
 
 import net.prototux.aare.audio.CaptureMethod.AUDIO_POLICY
+import net.prototux.aare.audio.CaptureMethod.ADB_POLICY
 import net.prototux.aare.audio.CaptureMethod.PLAYBACK_CAPTURE
 import net.prototux.aare.audio.CaptureMethod.ROOT_POLICY
 import net.prototux.aare.audio.CaptureMethod.SHIZUKU
@@ -93,6 +94,9 @@ class CaptureRecoveryTest {
         Row(PLAYBACK_CAPTURE, DIED,             true,     true,  false,   giveUp,    true),
     )
 
+    private val adbRows = table.filter { it.method == ROOT_POLICY }.map { it.copy(method = ADB_POLICY) }
+    private val allRows get() = table + adbRows
+
     private fun cases(row: Row) = (row.restart?.let { listOf(it) } ?: listOf(true, false))
         .map { listOf(row.method, row.ended, row.hadWorked, row.forced, it) }
 
@@ -100,13 +104,13 @@ class CaptureRecoveryTest {
         row.hadWorked, row.forced, restart = attempt.takeIf { restart }, restartPending = pending)
 
     @Test fun theTableCoversEveryCaseOnce() {
-        val cases = table.flatMap(::cases)
+        val cases = allRows.flatMap(::cases)
         assertEquals(CaptureMethod.entries.size * Ended.entries.size * 8, cases.toSet().size)
         assertEquals(cases.size, cases.toSet().size)
     }
 
     @Test fun everyEndLeadsToWhatTheTableSays() {
-        for (row in table) for (restart in row.restart?.let { listOf(it) } ?: listOf(true, false)) {
+        for (row in allRows) for (restart in row.restart?.let { listOf(it) } ?: listOf(true, false)) {
             assertEquals("$row, restart=$restart", Decision(row.action, row.remembered), decide(row, restart))
         }
     }

@@ -250,6 +250,8 @@ private enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: Image
     DEBUG_AUTOMATION(R.string.debug_automation_title, R.string.debug_automation_subtitle, Icons.Rounded.Tune),
     SUPPORT(R.string.support_title, R.string.support_subtitle, Icons.Rounded.BugReport),
     UPDATES(R.string.app_update_title, R.string.app_update_subtitle, Icons.Rounded.SystemUpdate),
+    ADB(R.string.adb_title, R.string.adb_subtitle, Icons.Rounded.Tune),
+    OLED(R.string.oled_title, R.string.oled_subtitle, Icons.Rounded.Tune),
     DOCK(R.string.dock_title, R.string.dock_subtitle, Icons.Rounded.Tune),
     WORKSPACE(R.string.workspace_quick_setup, R.string.workspace_quick_hint, Icons.Rounded.Dashboard),
     CAR_SCREEN(R.string.setup_page_car_screen_title, R.string.setup_page_car_screen_subtitle, Icons.Rounded.Dashboard),
@@ -392,7 +394,7 @@ private fun Home() {
                                 item { Text(stringResource(R.string.phone_tab_settings), style = MaterialTheme.typography.headlineSmall) }
                                 item {
                                     PageGroup(
-                                        listOf(Page.CONNECTION, Page.SUPPORT, Page.APPS, Page.CAR_DATA, Page.HOME_ACTIONS, Page.ADVANCED, Page.DEBUG_AUTOMATION, Page.UPDATES),
+                                        listOf(Page.OLED, Page.ADB, Page.CONNECTION, Page.SUPPORT, Page.APPS, Page.CAR_DATA, Page.HOME_ACTIONS, Page.ADVANCED, Page.DEBUG_AUTOMATION, Page.UPDATES),
                                     ) { page = it }
                                 }
                             }
@@ -417,6 +419,8 @@ private fun Home() {
                         Page.DEBUG_AUTOMATION -> item { net.prototux.aare.debugcontrol.DebugAutomationScreen() }
                         Page.SUPPORT -> item { SupportReport() }
                         Page.UPDATES -> item { net.prototux.aare.updates.GitHubUpdateScreen() }
+                        Page.ADB -> item { net.prototux.aare.adb.AdbSetup() }
+                        Page.OLED -> item { net.prototux.aare.display.OledShadeSettings() }
                         Page.DOCK -> item { net.prototux.aare.dock.DockSettings(settings) }
                         Page.WORKSPACE -> item { StandaloneAppsSection(settings, ctx) }
                         Page.CAR_SCREEN -> {

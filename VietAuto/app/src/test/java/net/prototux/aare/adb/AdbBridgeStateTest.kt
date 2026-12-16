@@ -1,0 +1,41 @@
+package net.prototux.aare.adb
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class AdbBridgeStateTest {
+    @Test fun pairingDoesNotImplyConnectionOrAudio() {
+        val paired = AdbBridgeState().pairingStarted().pairingFinished(true)
+        assertEquals(AdbPhase.PAIRED, paired.phase)
+        assertFalse(paired.audioReady)
+        assertFalse(paired.launcherReady)
+        assertFalse(paired.helperResult(AdbHelper.AUDIO, true).audioReady)
+    }
+
+    @Test fun helpersBecomeAvailableSeparatelyAndDisconnectClearsBoth() {
+        val connected = AdbBridgeState().pairingStarted().pairingFinished(true).connecting().connected()
+        val audio = connected.helperResult(AdbHelper.AUDIO, true)
+        assertTrue(audio.audioReady)
+        assertFalse(audio.launcherReady)
+        val both = audio.helperResult(AdbHelper.LAUNCHER, true)
+        assertTrue(both.launcherReady)
+        val disconnected = both.disconnected()
+        assertEquals(AdbPhase.PAIRED, disconnected.phase)
+        assertFalse(disconnected.audioReady)
+        assertFalse(disconnected.launcherReady)
+        assertFalse(disconnected.connecting().connected().audioReady)
+    }
+
+    @Test fun failedPairingAndForgettingDiscardReadiness() {
+        assertEquals(AdbBridgeState(), AdbBridgeState().pairingStarted().pairingFinished(false))
+        assertEquals(AdbBridgeState(), AdbBridgeState().pairingStarted().pairingFinished(true).forget())
+        assertEquals(AdbPhase.UNPAIRED, AdbBridgeState().connected().phase)
+    }
+
+    @Test fun rejectsInvalidCodesAndPorts() {
+        assertTrue(AdbPairingInput.validCode("012345"))
+        for (code in listOf("12345", "1234567", "12 456", "１２３４５６")) assertFalse(AdbPairingInput.validCode(code))
+        for (port in listOf("", "0", "65536", "-1", " 1234", "1234\n")) assertFalse(AdbPairingInput.validPort(port))
+        assertTrue(AdbPairingInput.validPort("65535"))
+    }
+}

@@ -1491,10 +1491,11 @@ class CarSession(
         val rate = cfg.samplingRate
         val ch = cfg.numberOfChannels
         val source: PcmSource = when (method) {
-            CaptureMethod.AUDIO_POLICY, CaptureMethod.SHIZUKU_POLICY, CaptureMethod.ROOT_POLICY -> {
+            CaptureMethod.ADB_POLICY, CaptureMethod.AUDIO_POLICY, CaptureMethod.SHIZUKU_POLICY, CaptureMethod.ROOT_POLICY -> {
                 val usages = CaptureOrder.policyUsages(guidance, singleChannel,
                     carHasGuidance = audio.any { it.streamType == AudioStreamType.AUDIO_STREAM_GUIDANCE })
                 when (method) {
+                    CaptureMethod.ADB_POLICY -> PolicySource(context, net.prototux.aare.audio.AdbAudio, usages, rate, ch, captureVolume())
                     CaptureMethod.AUDIO_POLICY -> AudioPolicySource(context, usages, rate, ch, captureVolume())
                     CaptureMethod.SHIZUKU_POLICY -> PolicySource(context, ShellAudio, usages, rate, ch, captureVolume())
                     else -> PolicySource(context, RootAudio, usages, rate, ch, captureVolume())

@@ -12,6 +12,13 @@ import org.junit.Test
 
 /** The capture fallback order, and what each car channel does with the method it gets. */
 class CaptureOrderTest {
+    @Test fun adbIsPreferredAndFailureFallsBackToExistingAudioMethods() {
+        val available = CaptureOrder.Env(true, true, true, true, adb = true)
+        assertEquals(CaptureMethod.ADB_POLICY, CaptureOrder.best(available))
+        assertEquals(AUDIO_POLICY, CaptureOrder.best(available, setOf(CaptureMethod.ADB_POLICY)))
+        assertEquals(ROOT_POLICY, CaptureOrder.best(available.copy(privileged = false), setOf(CaptureMethod.ADB_POLICY)))
+        assertNull(CaptureOrder.best(CaptureOrder.Env(false, false, false, false)))
+    }
     private fun env(privileged: Boolean = false, shizuku: Boolean = false, root: Boolean = false, playback: Boolean = false) =
         CaptureOrder.Env(privileged, shizuku, root, playback)
 
