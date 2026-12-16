@@ -6,6 +6,9 @@ import androidx.core.content.edit
 /** Device-specific opt-ins are deliberately separate from exportable workspace preferences. */
 class DebugPreferences(context: Context) {
     private val prefs = context.getSharedPreferences("debug_automation", Context.MODE_PRIVATE)
+    var restoreOnCar: Boolean
+        get() = prefs.getBoolean("restore_on_car", false)
+        set(value) = prefs.edit { putBoolean("restore_on_car", value) }
     var offAfterExit: Boolean
         get() = prefs.getBoolean("off_after_exit", false)
         set(value) = prefs.edit { putBoolean("off_after_exit", value) }

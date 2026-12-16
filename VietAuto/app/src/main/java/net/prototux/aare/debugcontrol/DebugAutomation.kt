@@ -63,7 +63,19 @@ object DebugAutomation {
         Intent(context, DebugExitReceiver::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     private suspend fun updateConnection(context: Context, connected: Boolean) = changes.withLock {
+        val prefs = DebugPreferences(context)
+        val restore = policy.shouldRestore(connected, prefs.restoreOnCar && prefs.offAfterExit)
         updateConnectionLocked(context, connected)
+        if (restore && ProjectionService.state.value.connected) {
+            prefs.lastError = runCatching {
+                write(context, AndroidSettings.Global.DEVELOPMENT_SETTINGS_ENABLED, 1)
+                write(context, AndroidSettings.Global.ADB_ENABLED, 1)
+                write(context, "adb_wifi_enabled", 1)
+                if (!net.prototux.aare.adb.AdbBridge.isConnected(context))
+                    net.prototux.aare.adb.AdbPairingService.begin(context, connectOnly = true)
+            }.exceptionOrNull()?.let { "Chưa khôi phục đủ. Kiểm tra Wi-Fi và kết nối lại ADB ở Trang chủ. ${it.message}" }
+            refresh(context)
+        }
     }
 
     private fun updateConnectionLocked(context: Context, connected: Boolean) {
@@ -98,7 +110,7 @@ object DebugAutomation {
 
     suspend fun grant(context: Context): Boolean = withContext(Dispatchers.IO) {
         val ok = AppLauncher.command(context.applicationContext) { it.grantDebugAutomationPermission() }
-        if (!ok || !hasPermission(context)) DebugPreferences(context).lastError = "Chưa cấp được quyền. Khởi động Shizuku, cho phép VietAuto rồi thử lại."
+        if (!ok || !hasPermission(context)) DebugPreferences(context).lastError = "Chưa cấp được quyền. Kết nối ADB ở Trang chủ rồi thử lại."
         else DebugPreferences(context).lastError = null
         refresh(context)
         ok && hasPermission(context)
@@ -160,6 +172,7 @@ object DebugAutomation {
             // WRITE_SECURE_SETTINGS remains available even if disabling ADB stops Shizuku.
             write(context, "adb_wifi_enabled", 0)
             write(context, AndroidSettings.Global.ADB_ENABLED, 0)
+            write(context, AndroidSettings.Global.DEVELOPMENT_SETTINGS_ENABLED, 0)
             p.lastError = null
         } catch (e: Exception) { p.lastError = e.message }
         finally {
@@ -202,7 +215,7 @@ object DebugAutomation {
             countdown?.cancel()
             context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context))
         }
-        if (p.enableAfterBoot) {
+        if (p.enableAfterBoot && !p.restoreOnCar) {
             enableUsbAdb(context)
         }
         if (p.hideDeveloperOptions && hasPermission(context)) setHidden(context, true)

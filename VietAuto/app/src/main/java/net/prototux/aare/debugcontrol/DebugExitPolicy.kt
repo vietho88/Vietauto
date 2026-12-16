@@ -1,6 +1,9 @@
 package net.prototux.aare.debugcontrol
 
 data class DebugExitPolicy(val lastConnected: Boolean? = null, val deadline: Long = 0) {
+    fun shouldRestore(connected: Boolean, enabled: Boolean) =
+        enabled && connected && lastConnected != true
+
     fun update(connected: Boolean, enabled: Boolean, now: Long, delayMs: Long): DebugExitPolicy = when {
         connected || !enabled -> DebugExitPolicy(connected, 0)
         deadline > 0 -> copy(lastConnected = connected)

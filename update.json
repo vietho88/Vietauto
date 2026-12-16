@@ -1,9 +1,9 @@
 {
-  "version": "0.5.0",
-  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.5.0",
-  "notes": "VietAuto VF6 0.5.0 · Thanh dock tùy chỉnh\n\n- Trang Thanh dock mới, có bản xem trước tương tác và giao diện tiếng Việt.\n- Bật/tắt; đặt dock ở bốn cạnh; chọn bốn kích thước, ba kiểu nền, bo tròn và căn giữa.\n- Tự ẩn sau 5 giây, vuốt mép để mở lại; hoặc thu thành nút nổi kéo được, nhớ vị trí. Hai chế độ tự loại trừ nhau.\n- Kéo sắp xếp nút và vạch chia, chuyển nhóm, xóa và khôi phục mặc định. Mỗi nhóm có thể cuộn riêng.\n- Lối tắt Quay lại, Danh sách ứng dụng, Chọn bố cục, Trang chủ, Đi làm và Đi xa.\n- Thêm ứng dụng hoặc tổ hợp có tên gồm 1–4 ứng dụng, bố cục và tỷ lệ riêng. Giữ bố cục cũ khi mở tổ hợp thất bại.\n- Dock thay cho thanh phụ cũ trong màn hình chia ô; không còn hai thanh điều hướng cùng lúc. Ẩn/hiện dock không khởi động lại các ô.\n- Kèm cấu hình dock trong sao lưu cài đặt; nhập tệp không tự cấp quyền ứng dụng.\n\nMở Cài đặt → Thanh dock trên điện thoại. Cài đè lên 0.4.4 bằng cùng khóa ký, giữ dữ liệu và các mẫu đã lưu. Có thể cập nhật trong ứng dụng.\n\nChưa kiểm thử trên S24 Ultra / One UI 9 và VF6 thực tế.\n",
-  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.5.0/VietAuto-VF6-0.5.0.apk",
-  "name": "VietAuto-VF6-0.5.0.apk",
-  "size": 19134040,
-  "sha256": "23a424675b715456b3334e03d329d76a3ff35a8b0b3c19514cc384a611c46dae"
+  "version": "0.6.4",
+  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.6.4",
+  "notes": "# VietAuto VF6 0.6.4\n\nTrang chủ ưu tiên kết nối ADB. Đã bỏ hai lối vào Dữ liệu ô tô và Điều khiển nhà thông minh khỏi Cài đặt. Bản này bao gồm cầu nối ADB, dock nhạc và các ô bo tròn của các bản thử 0.6.x.\n\n## Thiết lập một lần khi xe đang đỗ\n\n1. Trên Trang chủ chọn **Kết nối ADB với điện thoại**. Nếu đã ghép đôi, chọn **Tìm và kết nối lại**.\n2. Vào **Cài đặt → Gỡ lỗi & cầu nối → Cấp quyền qua ADB**. Quyền hệ thống WRITE_SECURE_SETTINGS cho phép VietAuto thay đổi cài đặt khi ADB đã ngắt. Shizuku là lựa chọn dự phòng.\n3. Bật **Tắt gỡ lỗi khi rời xe** và chọn 30, 60, 120 hoặc 300 giây. Khi hết thời gian, VietAuto sẽ tắt gỡ lỗi Wi-Fi, gỡ lỗi USB và Tùy chọn nhà phát triển. Nếu đã bật tính năng này từ bản trước, lưu ý từ bản này cả ba mục sẽ tắt.\n4. Muốn tự khôi phục, tắt chế độ ẩn Tùy chọn nhà phát triển rồi bật **Bật lại cả ba khi kết nối xe**. Chế độ này tắt lịch bật lúc khởi động máy.\n\nKết nối lại trước hạn sẽ hủy lịch tắt. Khi VietAuto nhận phiên xe mới, ứng dụng sẽ thử bật cả ba mục và tìm lại cổng ADB. Chỉ dùng trên xe và mạng tin cậy. Nếu điện thoại yêu cầu xác nhận mạng, hãy xác nhận trên điện thoại. Nếu chưa vào được phiên xe, bật lại gỡ lỗi không dây và kết nối từ Trang chủ.\n\nChưa thử trực tiếp trên S24 Ultra chạy One UI 9 và VF6. Tham khảo cơ chế cấp quyền một lần của [DevToggle](https://github.com/nourddinak/DevToggle).\n",
+  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.6.4/VietAuto-VF6-0.6.4.apk",
+  "name": "VietAuto-VF6-0.6.4.apk",
+  "size": 30725135,
+  "sha256": "4fc4c78a41bd297e4af11e0042d001f31b6144a72ce3389a3bb536cf41cc5282"
 }

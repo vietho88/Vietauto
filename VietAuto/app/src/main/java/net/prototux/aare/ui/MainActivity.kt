@@ -353,6 +353,13 @@ private fun Home() {
                         when (tab) {
                             PhoneTab.HOME -> {
                                 item { Header() }
+                                item {
+                                    val bridge by net.prototux.aare.adb.AdbBridge.state.collectAsState()
+                                    val online = bridge.phase == net.prototux.aare.adb.AdbPhase.CONNECTED
+                                    Button(onClick = { page = Page.ADB }, modifier = Modifier.fillMaxWidth()) {
+                                        Text(if (online) "ADB đã kết nối · Kiểm tra dịch vụ" else "Kết nối ADB với điện thoại")
+                                    }
+                                }
                                 item { StatusCard(state) { page = Page.WORKSPACE } }
                                 item {
                                     net.prototux.aare.workspace.WorkspaceRecoveryOnPhone(
@@ -394,7 +401,7 @@ private fun Home() {
                                 item { Text(stringResource(R.string.phone_tab_settings), style = MaterialTheme.typography.headlineSmall) }
                                 item {
                                     PageGroup(
-                                        listOf(Page.OLED, Page.ADB, Page.CONNECTION, Page.SUPPORT, Page.APPS, Page.CAR_DATA, Page.HOME_ACTIONS, Page.ADVANCED, Page.DEBUG_AUTOMATION, Page.UPDATES),
+                                        listOf(Page.OLED, Page.ADB, Page.CONNECTION, Page.SUPPORT, Page.APPS, Page.ADVANCED, Page.DEBUG_AUTOMATION, Page.UPDATES),
                                     ) { page = it }
                                 }
                             }
@@ -416,7 +423,7 @@ private fun Home() {
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     when (p) {
-                        Page.DEBUG_AUTOMATION -> item { net.prototux.aare.debugcontrol.DebugAutomationScreen() }
+                        Page.DEBUG_AUTOMATION -> item { net.prototux.aare.debugcontrol.DebugAutomationScreen { page = Page.ADB } }
                         Page.SUPPORT -> item { SupportReport() }
                         Page.UPDATES -> item { net.prototux.aare.updates.GitHubUpdateScreen() }
                         Page.ADB -> item { net.prototux.aare.adb.AdbSetup() }
