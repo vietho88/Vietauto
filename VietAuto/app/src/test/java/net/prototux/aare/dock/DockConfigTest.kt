@@ -13,7 +13,7 @@ class DockConfigTest {
         for (position in DockPosition.entries) for (size in DockSize.entries)
             for (background in DockBackground.entries) for (mode in DockMode.entries) {
                 val c = DockConfig(position = position, size = size, background = background, mode = mode,
-                    rounded = false, centered = true, floatX = .25f, floatY = .75f,
+                    rounded = false, centered = true, floatX = .25f, floatY = .75f, musicWidget = true,
                     entries = DockConfig.defaults() + DockEntry("pair", DockKind.PRESET, title = "Maps + YouTube", snapshot = pair))
                 assertEquals(c.normalized(), DockConfig.parse(c.toJson()))
             }

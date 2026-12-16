@@ -5,6 +5,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Home
@@ -265,6 +267,11 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     Box(modifier.background(MaterialTheme.colorScheme.background)) {
         val dockApps = catalog?.getOrNull() ?: apps.values.map { WorkspaceApp(it.packageName, it.label, it.icon) }
         DockHost(dock, dockApps, Modifier.fillMaxSize(), holdOpen = editing || layoutPicker || pickerSlot != null, layoutEditing = editing,
+            music = { mod -> DockMusicWidget(mod, dock.position.vertical) {
+                val pkg = "com.google.android.apps.youtube.music"
+                if (dockApps.any { it.pkg == pkg }) selectPackage(focusedSlot, pkg)
+                else runtime.notice("YouTube Music", "Hãy cài YouTube Music trên điện thoại và cho phép truy cập thông báo trong VietAuto.")
+            } },
             onPosition = { x, y -> settings.dock = settings.dock.copy(floatX = x, floatY = y) },
             onAction = { entry ->
                 val slot = focusedSlot.coerceIn(0, config.panes - 1)
@@ -287,18 +294,19 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                     DockKind.DIVIDER -> Unit
                 }
             }) { paneArea ->
-            // An overlay handle exists only during layout editing. Normal edge taps go to the apps.
-            val resize: ((String, List<Float>) -> Unit)? = if (!canEdit || !editing) null
+            // Visible seams can be resized directly; no separate layout mode is required.
+            val resize: ((String, List<Float>) -> Unit)? = if (!canEdit || pickerSlot != null || pending != null || preview != null) null
                 else { path, weights ->
-                    if (!runtime.ui.drivingRestricted && editing) save(config.resize(path, weights))
+                    if (!runtime.ui.drivingRestricted) save(config.resize(path, weights))
                 }
-            WorkspaceGeometry(shownConfig.tree(), paneArea, gap = 0.dp,
+            WorkspaceGeometry(shownConfig.tree(), paneArea.padding(6.dp), gap = 12.dp,
                 onResize = resize, paneKeys = preview?.paneKeys(paneKeys) ?: paneKeys) { slot, mod ->
                 val pkg = shownConfig.packages[slot]
                 val touchedPackage by rememberUpdatedState(pkg)
                 val request = staging?.takeIf { it.slot == slot }
-                Box(mod.clipToBounds().background(MaterialTheme.colorScheme.surfaceContainer)
-                    .border(if (focusedSlot == slot) 1.dp else 0.dp, MaterialTheme.colorScheme.primary.copy(alpha = .55f), RectangleShape)
+                Box(mod.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+                    .border(1.dp, if (focusedSlot == slot) MaterialTheme.colorScheme.primary.copy(alpha = .35f)
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .3f), RoundedCornerShape(18.dp))
                     .onTouched { focusedSlot = slot; focusedPackage = touchedPackage }) {
                     // Keep one call site and key for the candidate before and after promotion.
                     // Only the outgoing pane is disposed, and only after a successful launch.

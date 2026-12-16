@@ -1,5 +1,7 @@
 # VietAuto VF6
 
+Bản **0.6.2 beta 1** làm mềm các ô bằng góc bo tròn và viền nhẹ, thêm tay kéo trực tiếp ở đường chia, thu gọn dock và thêm thẻ điều khiển YouTube Music. [Hướng dẫn](docs/SOFT-DOCK-0.6.2.md) · [Tải APK thử nghiệm](https://github.com/vietho88/Vietauto/releases/tag/v0.6.2-beta1).
+
 Bản **0.6.1 beta 1** thêm ghép đôi qua thông báo như Shizuku: tự tìm cổng mDNS, nhập mã 6 số trên điện thoại rồi tự kết nối ADB. [Hướng dẫn](docs/ADB-PAIRING-0.6.1.md) · [Tải APK thử nghiệm](https://github.com/vietho88/Vietauto/releases/tag/v0.6.1-beta1).
 
 Bản thử nghiệm **0.6.0 beta 1** bổ sung cầu nối ADB tích hợp cho mở app, cấp quyền và âm thanh, cùng màn đen OLED tự hiện sau 5 giây kết nối xe. [Hướng dẫn cài đặt và thử nghiệm](docs/ADB-BETA-0.6.0.md). Chưa kiểm chứng trên VF6/S24 Ultra thực tế; ghép đôi và kết nối lại ADB còn thủ công.

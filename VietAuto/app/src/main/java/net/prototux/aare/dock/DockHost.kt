@@ -53,6 +53,7 @@ internal fun DockHost(
     layoutEditing: Boolean = false,
     onPosition: (Float, Float) -> Unit,
     onAction: (DockEntry) -> Unit,
+    music: (@Composable (Modifier) -> Unit)? = null,
     content: @Composable (Modifier) -> Unit,
 ) {
     val c = config.normalized()
@@ -61,8 +62,8 @@ internal fun DockHost(
     var touching by remember { mutableStateOf(false) }
     val action by rememberUpdatedState(onAction)
     val savePosition by rememberUpdatedState(onPosition)
-    val scale = LocalCarControlScale.current.coerceIn(1f, 1.5f)
-    val thickness = (c.size.extent + 16).dp * scale
+    val scale = LocalCarControlScale.current.coerceIn(1f, 1.15f)
+    val thickness = (c.size.extent + 8).dp * scale
     val density = LocalDensity.current
     LaunchedEffect(c.mode, c.enabled, c.position, c.size, c.background, c.rounded, c.centered, c.entries) {
         expanded = c.mode != DockMode.FLOATING; activity++
@@ -114,7 +115,7 @@ internal fun DockHost(
                                 activity++
                             }
                         } } finally { touching = false }
-                    }, onAction = { entry ->
+                    }, music = music, onAction = { entry ->
                         activity++
                         action(entry)
                         if (c.mode == DockMode.FLOATING) expanded = false
@@ -165,12 +166,12 @@ internal fun DockHost(
 }
 
 @Composable
-private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boolean, modifier: Modifier, onAction: (DockEntry) -> Unit) {
+private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boolean, modifier: Modifier, music: (@Composable (Modifier) -> Unit)?, onAction: (DockEntry) -> Unit) {
     val (start, end) = config.groups
     val vertical = config.position.vertical
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(if (config.rounded) 100.dp else 18.dp)
-    val size = config.size.extent.dp * LocalCarControlScale.current.coerceIn(1f, 1.5f)
+    val size = config.size.extent.dp * LocalCarControlScale.current.coerceIn(1f, 1.15f)
     @Composable fun group(entries: List<DockEntry>, mod: Modifier) {
         val background = when (config.background) {
             DockBackground.SOLID -> colors.surfaceContainerHigh
@@ -179,7 +180,7 @@ private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boo
         }
         Box(mod.clip(shape).background(background)
             .then(if (config.background == DockBackground.TRANSPARENT) Modifier else Modifier.border(1.dp, colors.outlineVariant.copy(alpha = .5f), shape))
-            .padding(4.dp)) {
+            .padding(2.dp)) {
             @Composable fun buttons() { entries.forEach { entry -> key(entry.id) {
                 val label = if (entry.kind == DockKind.LAYOUT && editing) stringResource(R.string.dash_layout_done) else entryLabel(entry, apps)
                 val buttonShape = if (config.rounded) CircleShape else RoundedCornerShape(12.dp)
@@ -187,7 +188,7 @@ private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boo
                     .semantics { contentDescription = label }
                     .carClickable(buttonShape) { onAction(entry) }.padding(3.dp),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    val iconSize = config.size.icon.dp * LocalCarControlScale.current.coerceIn(1f, 1.5f)
+                    val iconSize = config.size.icon.dp * LocalCarControlScale.current.coerceIn(1f, 1.15f)
                     if (entry.kind == DockKind.LAYOUT && editing) Icon(Icons.Rounded.Check, null, Modifier.size(iconSize), tint = colors.primary)
                     else DockEntryIcon(entry, apps, iconSize)
                     if (!config.rounded && config.size != DockSize.SMALL) Text(label,
@@ -199,14 +200,16 @@ private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boo
             else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) { buttons() }
         }
     }
-    if (vertical) Column(modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+    if (vertical) Column(modifier.padding(2.dp), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = if (config.centered) Arrangement.Center else Arrangement.SpaceBetween) {
         if (start.isNotEmpty()) group(start, Modifier.weight(1f, fill = false))
+        if (config.musicWidget && music != null) music(Modifier.weight(1.3f, fill = false).fillMaxWidth().padding(vertical = 2.dp))
         if (start.isNotEmpty() && end.isNotEmpty()) Spacer(Modifier.height(8.dp))
         if (end.isNotEmpty()) group(end, Modifier.weight(1f, fill = false))
-    } else Row(modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically,
+    } else Row(modifier.padding(2.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (config.centered) Arrangement.Center else Arrangement.SpaceBetween) {
         if (start.isNotEmpty()) group(start, Modifier.weight(1f, fill = false))
+        if (config.musicWidget && music != null) music(Modifier.weight(1.3f).fillMaxHeight().padding(horizontal = 6.dp))
         if (start.isNotEmpty() && end.isNotEmpty()) Spacer(Modifier.width(8.dp))
         if (end.isNotEmpty()) group(end, Modifier.weight(1f, fill = false))
     }

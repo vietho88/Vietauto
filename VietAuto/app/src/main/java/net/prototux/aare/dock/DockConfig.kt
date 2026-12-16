@@ -9,7 +9,7 @@ import java.util.UUID
 enum class DockPosition { BOTTOM, TOP, LEFT, RIGHT;
     val vertical get() = this == LEFT || this == RIGHT
 }
-enum class DockSize(val extent: Int, val icon: Int) { SMALL(48, 24), MEDIUM(56, 28), LARGE(64, 32), EXTRA_LARGE(72, 36) }
+enum class DockSize(val extent: Int, val icon: Int) { SMALL(48, 24), MEDIUM(52, 26), LARGE(58, 30), EXTRA_LARGE(64, 32) }
 enum class DockBackground { SOLID, GLASS, TRANSPARENT }
 enum class DockMode { PINNED, AUTO_HIDE, FLOATING }
 enum class DockKind { BACK, APPS, LAYOUT, HOME, COMMUTE, TRIP, APP, PRESET, DIVIDER }
@@ -34,6 +34,7 @@ data class DockConfig(
     val floatX: Float = .95f,
     val floatY: Float = .7f,
     val entries: List<DockEntry> = defaults(),
+    val musicWidget: Boolean = false,
 ) {
     fun normalized(): DockConfig {
         val ids = HashSet<String>()
@@ -89,7 +90,7 @@ data class DockConfig(
 
     fun toJson(): String = normalized().let { c -> JSONObject()
         .put("enabled", c.enabled).put("position", c.position.name).put("size", c.size.name)
-        .put("background", c.background.name).put("rounded", c.rounded).put("centered", c.centered)
+        .put("background", c.background.name).put("rounded", c.rounded).put("centered", c.centered).put("musicWidget", c.musicWidget)
         .put("mode", c.mode.name).put("x", c.floatX.toDouble()).put("y", c.floatY.toDouble())
         .put("entries", JSONArray().also { array -> c.entries.forEach { e -> array.put(JSONObject()
             .put("id", e.id).put("kind", e.kind.name).put("pkg", e.pkg ?: "").put("title", e.title)
@@ -114,7 +115,7 @@ data class DockConfig(
             DockConfig(o.optBoolean("enabled", true), pick(o, "position", DockPosition.BOTTOM),
                 pick(o, "size", DockSize.MEDIUM), pick(o, "background", DockBackground.SOLID),
                 o.optBoolean("rounded", true), o.optBoolean("centered"), pick(o, "mode", DockMode.PINNED),
-                o.optDouble("x", .95).toFloat(), o.optDouble("y", .7).toFloat(), entries).normalized()
+                o.optDouble("x", .95).toFloat(), o.optDouble("y", .7).toFloat(), entries, o.optBoolean("musicWidget", false)).normalized()
         }.getOrDefault(DockConfig())
         private inline fun <reified T : Enum<T>> pick(o: JSONObject, key: String, default: T): T =
             enumValues<T>().firstOrNull { it.name == o.optString(key) } ?: default

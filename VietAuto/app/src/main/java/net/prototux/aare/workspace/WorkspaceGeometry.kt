@@ -19,9 +19,9 @@ import androidx.compose.ui.unit.dp
 import net.prototux.aare.R
 import net.prototux.aare.ui.car.carAdjustable
 
-/** A zero gap means edge-to-edge surfaces, even while adjusting a split on the head unit. */
+/** Keep the gutter stable when handles are enabled, so editing does not resize every display. */
 internal fun workspaceSpacing(gap: Dp, interactive: Boolean): Dp =
-    if (interactive && gap > 0.dp) 28.dp else gap
+    gap
 
 /** Centre the touch target on the seam, keeping it inside the group on small nested splits. */
 internal fun workspaceHandleStart(position: Dp, spacing: Dp, target: Dp, length: Dp): Dp =
@@ -74,7 +74,7 @@ fun WorkspaceGeometry(
                 val latestResize by rememberUpdatedState(onResize)
                 val preview = drag?.let { resizeWorkspaceWeights(weights, boundary, it, minimum) } ?: weights
                 val position = usable * preview.take(boundary + 1).sum() + spacing * boundary
-                val target = if (spacing == 0.dp) 48.dp else spacing
+                val target = if (spacing == 0.dp) 48.dp else spacing.coerceAtLeast(40.dp)
                 val start = workspaceHandleStart(position, spacing, target, length)
                 val description = stringResource(R.string.workspace_drag_divider, boundary + 1, boundary + 2)
                 val handle = Modifier
@@ -102,14 +102,16 @@ fun WorkspaceGeometry(
                     }
                 Box(handle, contentAlignment = Alignment.Center) {
                     // In edit mode give the small grip contrast against either a dark or light app.
-                    val grip = if (node.horizontal) Modifier.width(14.dp).fillMaxHeight(0.3f)
-                        else Modifier.height(14.dp).fillMaxWidth(0.3f)
+                    val grip = if (node.horizontal) Modifier.width(12.dp).height(56.dp)
+                        else Modifier.height(12.dp).width(56.dp)
                     val shape = RoundedCornerShape(8.dp)
-                    Box(grip.background(MaterialTheme.colorScheme.surface, shape), contentAlignment = Alignment.Center) {
-                        val line = if (drag != null) 6.dp else 4.dp
+                    Box((if (node.horizontal) Modifier.width(1.dp).fillMaxHeight() else Modifier.height(1.dp).fillMaxWidth())
+                        .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = .3f)))
+                    Box(grip.background(MaterialTheme.colorScheme.surfaceContainerHigh, shape), contentAlignment = Alignment.Center) {
+                        val line = if (drag != null) 5.dp else 3.dp
                         Box((if (node.horizontal) Modifier.width(line).fillMaxHeight(0.8f)
                             else Modifier.height(line).fillMaxWidth(0.8f))
-                            .background(MaterialTheme.colorScheme.primary, shape))
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = if (drag != null) 1f else .55f), shape))
                     }
                 }
             }

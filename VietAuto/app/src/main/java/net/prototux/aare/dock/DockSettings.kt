@@ -88,6 +88,7 @@ fun DockSettings(settings: Settings, previewApps: List<WorkspaceApp>? = null) {
         }
         DockCard {
             DockToggle(R.string.dock_enabled, config.enabled, onChange = { save(config.copy(enabled = it)) })
+            DockToggle(R.string.dock_music_widget, config.musicWidget, R.string.dock_music_widget_hint) { save(config.copy(musicWidget = it)) }
             DockChoice(stringResource(R.string.dock_position), DockPosition.entries, config.position, { it.labelRes }) { save(config.copy(position = it)) }
             DockChoice(stringResource(R.string.dock_size), DockSize.entries, config.size, { it.labelRes }) { save(config.copy(size = it)) }
             DockChoice(stringResource(R.string.dock_background), DockBackground.entries, config.background, { it.labelRes }) { save(config.copy(background = it)) }

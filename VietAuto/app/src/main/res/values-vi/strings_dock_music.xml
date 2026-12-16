@@ -1,0 +1,6 @@
+<resources>
+    <string name="dock_music_widget">Thẻ nhạc YouTube Music trên dock</string>
+    <string name="dock_music_widget_hint">Hiện bài hát, ảnh bìa và nút điều khiển. Cần cấp quyền Truy cập thông báo và phát nhạc từ YouTube Music. Chạm ảnh bìa để mở app trong ô đang chọn.</string>
+    <string name="dock_music_empty">Phát nhạc từ YouTube Music</string>
+    <string name="dock_music_open">Mở YouTube Music trong ô đang chọn</string>
+</resources>

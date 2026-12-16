@@ -33,7 +33,7 @@ class WorkspaceGeometryTest {
 
     @Test fun phonePreviewStillReservesItsGutter() {
         assertEquals(3.dp, workspaceSpacing(3.dp, false))
-        assertEquals(28.dp, workspaceSpacing(8.dp, true))
+        assertEquals(8.dp, workspaceSpacing(8.dp, true))
         assertEquals(80.dp, workspaceHandleStart(80.dp, 28.dp, 28.dp, 160.dp))
     }
 }
