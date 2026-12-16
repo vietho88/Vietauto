@@ -12,6 +12,9 @@ data class AdbBridgeState(
     val helpers: Set<AdbHelper> = emptySet(),
     val checked: Set<AdbHelper> = emptySet(),
 ) {
+    fun canResume(saved: Boolean, paused: Boolean, wireless: Boolean, busy: Boolean) =
+        saved && !paused && wireless && !busy && (phase == AdbPhase.PAIRED || phase == AdbPhase.UNPAIRED)
+
     val launcherReady get() = phase == AdbPhase.CONNECTED && AdbHelper.LAUNCHER in helpers
     val audioReady get() = phase == AdbPhase.CONNECTED && AdbHelper.AUDIO in helpers
     val setupReady get() = phase == AdbPhase.CONNECTED && AdbHelper.SETUP in helpers

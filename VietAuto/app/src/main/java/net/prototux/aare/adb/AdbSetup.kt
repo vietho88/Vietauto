@@ -62,7 +62,7 @@ internal fun AdbSetup() {
             AdbPhase.CONNECTED -> "Đã kết nối ADB với điện thoại"
             AdbPhase.CONNECTING -> "Trạng thái: Đang mở cầu nối"
             AdbPhase.PAIRING -> "Trạng thái: Đang ghép đôi"
-            AdbPhase.PAIRED -> "Trạng thái: Chưa kết nối; nhập cổng để kết nối lại"
+            AdbPhase.PAIRED -> "Đã lưu khóa trên máy. Bật gỡ lỗi Wi-Fi để kết nối lại. Ghép đôi lại nếu điện thoại đã quên khóa."
             AdbPhase.UNPAIRED -> "Trạng thái: Chưa ghép đôi"
         })
         if (state.phase == AdbPhase.CONNECTED) Card(Modifier.fillMaxWidth()) {
@@ -127,7 +127,7 @@ internal fun AdbSetup() {
             }
         }) { Text("Kết nối ADB") }
         }
-        if (state.phase == AdbPhase.CONNECTED) OutlinedButton(onClick = { scope.launch(Dispatchers.IO) { AdbBridge.disconnect(context) } }) { Text("Ngắt cầu nối") }
+        if (state.phase == AdbPhase.CONNECTED) OutlinedButton(onClick = { scope.launch(Dispatchers.IO) { AdbBridge.disconnect(context) } }) { Text("Ngắt và tạm dừng tự kết nối") }
         Button(enabled = !busy && state.phase == AdbPhase.CONNECTED, onClick = {
             busy = true
             scope.launch {

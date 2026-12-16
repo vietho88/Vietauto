@@ -1,5 +1,7 @@
 # VietAuto VF6
 
+**[Tải VietAuto 0.6.5](https://github.com/vietho88/Vietauto/releases/download/v0.6.5/VietAuto-VF6-0.6.5.apk)** · [Tự kết nối lại ADB](docs/ADB-0.6.5.md)
+
 **[Tải VietAuto 0.6.4](https://github.com/vietho88/Vietauto/releases/download/v0.6.4/VietAuto-VF6-0.6.4.apk)** · [Thiết lập ADB theo phiên xe](docs/ADB-0.6.4.md)
 
 ## Các bản trước

@@ -34,7 +34,10 @@ internal object AdbBridge {
         return try {
             val ok = client.isConnected || client.connect("127.0.0.1", port.toInt())
             mutable.value = if (ok) mutable.value.connected() else mutable.value.disconnected()
-            if (ok) verify(context.applicationContext)
+            if (ok) {
+                pause(context, false)
+                verify(context.applicationContext)
+            }
             ok
         } catch (error: Exception) {
             mutable.value = mutable.value.disconnected()
@@ -77,7 +80,28 @@ internal object AdbBridge {
         }
     }
 
+    private fun pause(context: Context, value: Boolean) {
+        context.getSharedPreferences("adb_resume", Context.MODE_PRIVATE)
+            .edit().putBoolean("paused", value).apply()
+    }
+
+    fun resume(context: Context) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        val app = context.applicationContext
+        val folder = java.io.File(app.noBackupFilesDir, "adb_identity")
+        val saved = folder.resolve("key.der").isFile && folder.resolve("cert.der").isFile
+        val paused = app.getSharedPreferences("adb_resume", Context.MODE_PRIVATE).getBoolean("paused", false)
+        val wireless = runCatching {
+            android.provider.Settings.Global.getInt(app.contentResolver, "adb_wifi_enabled", 0) == 1
+        }.getOrDefault(false)
+        if (saved) mutable.compareAndSet(AdbBridgeState(), AdbBridgeState(AdbPhase.PAIRED))
+        if (mutable.value.canResume(saved, paused, wireless, AdbPairingService.running))
+            runCatching { AdbPairingService.begin(app, connectOnly = true, automatic = true) }
+    }
+
     @Synchronized fun disconnect(context: Context) {
+        pause(context, true)
+        context.stopService(android.content.Intent(context, AdbPairingService::class.java))
         checks?.cancel()
         runCatching { AdbClient.get(context).disconnect() }
         mutable.value = mutable.value.disconnected()

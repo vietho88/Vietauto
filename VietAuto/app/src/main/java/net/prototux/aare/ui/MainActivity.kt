@@ -214,6 +214,7 @@ class MainActivity : ComponentActivity() {
     // AARE stayed in memory shows the next time it's opened (UpdateChecker limits how often it asks).
     override fun onResume() {
         super.onResume()
+        net.prototux.aare.adb.AdbBridge.resume(this)
         UpdateChecker.refresh(this)
     }
 

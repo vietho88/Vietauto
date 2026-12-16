@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AdbBridgeStateTest {
+    @org.junit.Test fun resumeRequiresSavedIdentityAndIdleWirelessSession() {
+        val s = AdbBridgeState(AdbPhase.PAIRED)
+        check(s.canResume(true, false, true, false))
+        check(!s.canResume(false, false, true, false))
+        check(!s.canResume(true, true, true, false))
+        check(!s.canResume(true, false, false, false))
+        check(!s.canResume(true, false, true, true))
+        check(!s.connecting().connected().canResume(true, false, true, false))
+        check(!s.pairingStarted().canResume(true, false, true, false))
+    }
     @Test fun failedProbeIsDistinctFromPendingAndResetsOnDisconnect() {
         val e = AdbBridgeState(AdbPhase.CONNECTED).helperResult(AdbHelper.WIFI, false)
         check(e.checked == setOf(AdbHelper.WIFI) && e.helpers.isEmpty())

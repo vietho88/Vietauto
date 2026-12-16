@@ -34,6 +34,9 @@ class AdbPairingService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Ghép đôi ADB VietAuto", NotificationManager.IMPORTANCE_HIGH))
         startForeground(ID, notification())
+        val automatic = intent?.getBooleanExtra("automatic", false) == true
+        if (automatic && running) return START_NOT_STICKY
+        running = true
         if (intent?.action == REPLY) {
             if (deadline == null) {
                 status("Phiên tìm đã kết thúc. Mở VietAuto và bấm Ghép đôi lại.")
@@ -45,8 +48,13 @@ class AdbPairingService : Service() {
             pair(code)
         } else {
             wantConnect = intent?.action == CONNECT
-            if (deadline == null) {
-                deadline = scope.launch { delay(300_000); status("Đã hết thời gian tìm ADB. Bấm Ghép đôi để thử lại."); stopSelf() }
+            deadline?.cancel()
+            deadline = scope.launch {
+                delay(if (automatic) 30_000L else 300_000L)
+                status("Chưa tìm thấy ADB. Kiểm tra gỡ lỗi Wi-Fi rồi chọn Tìm và kết nối lại.")
+                stopSelf()
+            }
+            if (connectDiscovery == null) {
                 startDiscovery()
             } else {
                 status(if (wantConnect) "Đang tìm cổng kết nối ADB…" else if (pairingPort > 0) "Nhập mã 6 số trong thông báo VietAuto." else "Mở cửa sổ Ghép nối thiết bị bằng mã trong Cài đặt.")
@@ -98,7 +106,7 @@ class AdbPairingService : Service() {
                 val ok = withContext(Dispatchers.IO) { runCatching { AdbBridge.connect(this@AdbPairingService, port.toString()) }.getOrDefault(false) }
                 if (ok) {
                     net.prototux.aare.privileged.Privileged.refresh(this@AdbPairingService)
-                    status("Cầu nối ADB đã kết nối. Có thể quay lại VietAuto.")
+                    mutableMessage.value = ""
                     stopSelf(); return@launch
                 }
                 delay(2000)
@@ -132,6 +140,7 @@ class AdbPairingService : Service() {
 
     override fun onDestroy() {
         runCatching { pairingDiscovery?.stop() }; runCatching { connectDiscovery?.stop() }
+        running = false
         scope.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
@@ -146,9 +155,11 @@ class AdbPairingService : Service() {
         private const val CONNECT = "vietauto.adb.CONNECT_DISCOVERY"
         private val mutableMessage = MutableStateFlow("")
         val message = mutableMessage.asStateFlow()
-        fun begin(context: Context, connectOnly: Boolean = false) {
+        var running = false
+            private set
+        fun begin(context: Context, connectOnly: Boolean = false, automatic: Boolean = false) {
             if (Build.VERSION.SDK_INT < 30) return
-            context.startForegroundService(Intent(context, AdbPairingService::class.java).setAction(if (connectOnly) CONNECT else "vietauto.adb.BEGIN"))
+            context.startForegroundService(Intent(context, AdbPairingService::class.java).putExtra("automatic", automatic).setAction(if (connectOnly) CONNECT else "vietauto.adb.BEGIN"))
         }
     }
 }
