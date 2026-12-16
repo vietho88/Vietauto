@@ -39,8 +39,9 @@ internal class BluetoothAutoPair(context: Context, private val carAddress: Strin
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "aare-autopair").apply { isDaemon = true } }
     /** Removed when this pairing ends; its death ends the pairing like any other failure. */
     private val binding = HelperBinding(
-        ShizukuHelper(ShizukuHelper.args(context, ShellBluetoothService::class.java, "bluetooth"), IShellBluetooth.Stub::asInterface, remove = true),
-    ) { stop("the Shizuku Bluetooth helper stopped") }
+        if (net.prototux.aare.privileged.Privileged.now(context).adbMedia) net.prototux.aare.adb.bluetoothTransport(context)
+        else ShizukuHelper(ShizukuHelper.args(context, ShellBluetoothService::class.java, "bluetooth"), IShellBluetooth.Stub::asInterface, remove = true),
+    ) { stop("the Bluetooth helper stopped") }
     private var receiver: BroadcastReceiver? = null
     @Volatile private var stopped = false
 
@@ -51,7 +52,7 @@ internal class BluetoothAutoPair(context: Context, private val carAddress: Strin
             main.postDelayed({ stop("no pairing within ${TIMEOUT_MS / 1000} s") }, TIMEOUT_MS)
             work {
                 // The helper first: it must be there when Android's pairing request comes.
-                bind() ?: return@work stop("the Shizuku Bluetooth helper didn't start")
+                bind() ?: return@work stop("the Bluetooth helper didn't start")
                 log("asking Bluetooth to pair with the car")
                 startBond()?.let { stop("couldn't start pairing ($it)") }
             }
@@ -118,7 +119,7 @@ internal class BluetoothAutoPair(context: Context, private val carAddress: Strin
     private fun call(what: String, block: (IShellBluetooth) -> String?) {
         if (stopped) return
         work {
-            val h = binding.current ?: return@work stop("the Shizuku Bluetooth helper isn't connected")
+            val h = binding.current ?: return@work stop("the Bluetooth helper isn't connected")
             log(what)
             runCatching { block(h) }.getOrElse { it.toString() }?.let { stop("Shizuku couldn't answer the pairing ($it)") }
         }

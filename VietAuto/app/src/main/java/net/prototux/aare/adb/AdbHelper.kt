@@ -41,7 +41,8 @@ internal class AdbHelperTransport<T : IInterface>(
         else @Suppress("UnspecifiedRegisterReceiverFlag") context.registerReceiver(receiver, IntentFilter(action))
         try {
             val command = RootHandover.command(context.applicationInfo.sourceDir, mainClass, listOf(context.packageName))
-            val channel = AdbClient.get(context).openStream("shell:$command")
+            // exec: is a raw, bidirectional stream. A terminal can echo or translate stdin.
+            val channel = AdbClient.get(context).openStream("exec:$command")
             stream.set(channel)
             if (cancelled.get()) { unbind(); return }
             // ADB's output must be consumed or a full remote pipe can stall the helper.
@@ -51,10 +52,11 @@ internal class AdbHelperTransport<T : IInterface>(
             }
             val secret = "$token\n".toByteArray(Charsets.UTF_8)
             channel.write(secret, 0, secret.size)
+            channel.flush()
             if (!received.await(8, TimeUnit.SECONDS)) { unbind(); sink.connected(null); return }
-            val result = binder.get()
-            if (result == null) unbind()
+            val result = binder.get()?.takeIf { it.pingBinder() }
             if (!cancelled.get()) sink.connected(result?.let(asInterface))
+            if (result == null) unbind()
         } catch (error: Exception) {
             unbind()
             throw error

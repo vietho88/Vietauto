@@ -12,6 +12,12 @@ import org.junit.Test
 
 /** The capture fallback order, and what each car channel does with the method it gets. */
 class CaptureOrderTest {
+    @Test fun adbOnlyCanMixAfterPolicyFailure() {
+        val e = env().copy(adb = true)
+        assertEquals(listOf(CaptureMethod.ADB_POLICY, SHIZUKU), ladder(e))
+        assertEquals(CaptureOrder.MixedHelper.ADB, CaptureOrder.mixedHelper(e, setOf(CaptureMethod.ADB_POLICY)))
+    }
+
     @Test fun adbIsPreferredAndFailureFallsBackToExistingAudioMethods() {
         val available = CaptureOrder.Env(true, true, true, true, adb = true)
         assertEquals(CaptureMethod.ADB_POLICY, CaptureOrder.best(available))

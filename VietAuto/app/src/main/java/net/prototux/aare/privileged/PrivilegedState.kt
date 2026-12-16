@@ -57,7 +57,8 @@ data class PrivilegedState(
     val carMicRoot: Boolean get() = audioRoot
 
     /** The car's mic for phone apps, by either path. */
-    val carMic: Boolean get() = carMicShizuku || carMicRoot
+    val adbMedia: Boolean get() = adb && sdk >= Build.VERSION_CODES.S
+    val carMic: Boolean get() = adbMedia || carMicShizuku || carMicRoot
 
     /**
      * The app launcher (phone apps and the assistant on the car screen) through Shizuku. It shares
@@ -86,10 +87,10 @@ data class PrivilegedState(
     val voiceSession: Boolean get() = appLauncher
 
     /** Approving the car's Wi-Fi network through Shizuku: [audioShizuku]'s Android 12+, stricter than it looks needed. */
-    val wifiApproval: Boolean get() = audioShizuku
+    val wifiApproval: Boolean get() = adbMedia || audioShizuku
 
     /** Answering the car's Bluetooth pairing through Shizuku: [audioShizuku]'s Android 12+, stricter than it looks needed. */
-    val bluetoothPairing: Boolean get() = audioShizuku
+    val bluetoothPairing: Boolean get() = adbMedia || audioShizuku
 
     /** The setup grants through Shizuku (AARE's permissions, notification access, the other projection app): any version. */
     val setupGrants: Boolean get() = shizukuReady || adb

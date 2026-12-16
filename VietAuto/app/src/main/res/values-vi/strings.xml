@@ -735,7 +735,7 @@
     <string name="audio_why_no_consent">Chưa được cấp phép.</string>
     <string name="audio_tag_root">Cần root</string>
     <string name="audio_tag_shizuku">Cần Shizuku</string>
-    <string name="audio_tag_root_or_shizuku">Cần root hoặc Shizuku</string>
+    <string name="audio_tag_root_or_shizuku">ADB, root hoặc Shizuku</string>
     <string name="audio_tag_authorization">Cần sự cho phép của bạn</string>
     <string name="audio_tag_android12">Android 12+</string>
     <string name="audio_tag_android10">Android 10+</string>

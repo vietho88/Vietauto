@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AdbBridgeStateTest {
+    @Test fun failedProbeIsDistinctFromPendingAndResetsOnDisconnect() {
+        val e = AdbBridgeState(AdbPhase.CONNECTED).helperResult(AdbHelper.WIFI, false)
+        check(e.checked == setOf(AdbHelper.WIFI) && e.helpers.isEmpty())
+        check(e.disconnected().checked.isEmpty())
+    }
+
     @Test fun pairingDoesNotImplyConnectionOrAudio() {
         val paired = AdbBridgeState().pairingStarted().pairingFinished(true)
         assertEquals(AdbPhase.PAIRED, paired.phase)

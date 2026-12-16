@@ -59,12 +59,34 @@ internal fun AdbSetup() {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Cầu nối ADB của VietAuto", style = MaterialTheme.typography.titleLarge)
         Text(when (state.phase) {
-            AdbPhase.CONNECTED -> "Trạng thái: Đang kết nối ADB"
+            AdbPhase.CONNECTED -> "Đã kết nối ADB với điện thoại"
             AdbPhase.CONNECTING -> "Trạng thái: Đang mở cầu nối"
             AdbPhase.PAIRING -> "Trạng thái: Đang ghép đôi"
             AdbPhase.PAIRED -> "Trạng thái: Chưa kết nối; nhập cổng để kết nối lại"
             AdbPhase.UNPAIRED -> "Trạng thái: Chưa ghép đôi"
         })
+        if (state.phase == AdbPhase.CONNECTED) Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Kiểm tra dịch vụ VietAuto", style = MaterialTheme.typography.titleMedium)
+                for (helper in AdbHelper.entries) {
+                    val result = when (helper) {
+                        in state.helpers -> "Đã phản hồi"
+                        in state.checked -> "Không phản hồi"
+                        else -> "Đang kiểm tra…"
+                    }
+                    Row(Modifier.fillMaxWidth()) {
+                        Text(helper.label, Modifier.weight(1f))
+                        Text(result, color = if (helper in state.checked && helper !in state.helpers)
+                            MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    }
+                }
+                Text("Kiểm tra kết nối dịch vụ. Việc phát nhạc và mở ứng dụng cần thử trên xe.",
+                    style = MaterialTheme.typography.bodySmall)
+                TextButton(enabled = state.checked.size == AdbHelper.entries.size, onClick = {
+                    scope.launch(Dispatchers.IO) { AdbBridge.verify(context) }
+                }) { Text("Kiểm tra lại") }
+            }
+        }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Ghép đôi ngay trên điện thoại", style = MaterialTheme.typography.titleMedium)
@@ -99,7 +121,7 @@ internal fun AdbSetup() {
             busy = true
             scope.launch {
                 val result = withContext(Dispatchers.IO) { runCatching { AdbBridge.connect(context, connectPort) } }
-                message = if (result.getOrDefault(false)) "ADB đã kết nối. Sẵn sàng thử mở ứng dụng và âm thanh." else "Không kết nối được; kiểm tra gỡ lỗi không dây và cổng."
+                message = if (result.getOrDefault(false)) "Đã mở kết nối. Xem kết quả kiểm tra dịch vụ phía trên." else "Không kết nối được; kiểm tra gỡ lỗi không dây và cổng."
                 net.prototux.aare.privileged.Privileged.refresh(context)
                 busy = false
             }

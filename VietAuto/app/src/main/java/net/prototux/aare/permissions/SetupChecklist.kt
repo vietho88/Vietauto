@@ -26,7 +26,7 @@ object SetupChecklist {
      * gate, or a screen-capture consent.
      */
     fun audio(granted: (Capability) -> Boolean, privileged: PrivilegedState): Boolean =
-        granted(Capability.PRIVILEGED_AUDIO) || privileged.audioShizuku || privileged.audioRoot || granted(Capability.SCREEN_CAPTURE)
+        granted(Capability.PRIVILEGED_AUDIO) || privileged.adbMedia || privileged.audioShizuku || privileged.audioRoot || granted(Capability.SCREEN_CAPTURE)
 
     /** The card's rows; empty when everything is done (no card). Each capability is asked once. */
     fun rows(privileged: PrivilegedState, granted: (Capability) -> Boolean): List<Row> {

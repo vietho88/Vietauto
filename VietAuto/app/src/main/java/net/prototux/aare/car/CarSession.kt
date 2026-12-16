@@ -1479,7 +1479,7 @@ class CarSession(
             CaptureOrder.Plan.NoMethod -> {
                 publishCapture(active = null)
                 // Screen capture is all that's left, and Android only asks for it on the phone.
-                val onlyCapture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && p == null && !CaptureMethods.env(context, false).let { it.root || it.shizuku || it.privileged }
+                val onlyCapture = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && p == null && !CaptureMethods.env(context, false).let { it.adb || it.root || it.shizuku || it.privileged }
                 runtime.notice(context.getString(R.string.audio_settings_title),
                     context.getString(if (onlyCapture) R.string.audio_notice_allow_capture else R.string.audio_notice_setup_hint))
                 return
@@ -1504,6 +1504,7 @@ class CarSession(
             CaptureMethod.SHIZUKU -> {
                 // Shizuku when root is refused, or root's own method already failed here.
                 val helper = when (CaptureOrder.mixedHelper(CaptureMethods.env(context, p != null), failedCapture)) {
+                    CaptureOrder.MixedHelper.ADB -> net.prototux.aare.audio.AdbAudio
                     CaptureOrder.MixedHelper.ROOT -> RootAudio
                     else -> ShellAudio
                 }

@@ -55,7 +55,7 @@ object CaptureStatus {
 
     enum class Reason {
         NOT_SYSTEM_APP, ANDROID_TOO_OLD, NOT_ROOTED, ROOT_NOT_ALLOWED,
-        SHIZUKU_NOT_INSTALLED, SHIZUKU_NOT_RUNNING, SHIZUKU_NOT_ALLOWED, NO_CONSENT,
+        SHIZUKU_NOT_INSTALLED, SHIZUKU_NOT_RUNNING, SHIZUKU_NOT_ALLOWED, ADB_OFF, NO_CONSENT,
     }
 
     data class Entry(
@@ -111,7 +111,7 @@ object CaptureStatus {
             else -> null
         }
         return when (m) {
-            CaptureMethod.ADB_POLICY -> setUp(Reason.NO_CONSENT)
+            CaptureMethod.ADB_POLICY -> if (setup.sdk < S) none(Reason.ANDROID_TOO_OLD) else setUp(Reason.ADB_OFF)
             CaptureMethod.AUDIO_POLICY -> none(Reason.NOT_SYSTEM_APP)
             CaptureMethod.ROOT_POLICY -> root ?: none(Reason.NOT_ROOTED)
             CaptureMethod.SHIZUKU_POLICY -> shizuku ?: none(Reason.SHIZUKU_NOT_INSTALLED)

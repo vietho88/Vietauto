@@ -214,6 +214,7 @@ class CarMicForApps(
         internal fun helper(context: Context): AudioHelper? {
             val p = Privileged.now(context)
             return when {
+                p.adbMedia -> AdbAudio
                 p.carMicShizuku -> ShellAudio
                 p.carMicRoot -> RootAudio
                 else -> null

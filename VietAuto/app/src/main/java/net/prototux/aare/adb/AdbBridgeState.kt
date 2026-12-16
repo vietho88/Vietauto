@@ -2,27 +2,31 @@ package net.prototux.aare.adb
 
 /** Separate pairing, authenticated connection and verified helpers: none implies the next. */
 enum class AdbPhase { UNPAIRED, PAIRING, PAIRED, CONNECTING, CONNECTED }
-enum class AdbHelper { LAUNCHER, AUDIO, SETUP }
+enum class AdbHelper(val label: String) {
+    LAUNCHER("Mở ứng dụng"), AUDIO("Âm thanh và micro"), SETUP("Cấp quyền"),
+    WIFI("Wi-Fi xe"), BLUETOOTH("Bluetooth xe")
+}
 
 data class AdbBridgeState(
     val phase: AdbPhase = AdbPhase.UNPAIRED,
     val helpers: Set<AdbHelper> = emptySet(),
+    val checked: Set<AdbHelper> = emptySet(),
 ) {
     val launcherReady get() = phase == AdbPhase.CONNECTED && AdbHelper.LAUNCHER in helpers
     val audioReady get() = phase == AdbPhase.CONNECTED && AdbHelper.AUDIO in helpers
     val setupReady get() = phase == AdbPhase.CONNECTED && AdbHelper.SETUP in helpers
 
-    fun pairingStarted() = copy(phase = AdbPhase.PAIRING, helpers = emptySet())
-    fun pairingFinished(success: Boolean) = copy(phase = if (success) AdbPhase.PAIRED else AdbPhase.UNPAIRED, helpers = emptySet())
-    fun connecting() = if (phase == AdbPhase.PAIRED) copy(phase = AdbPhase.CONNECTING, helpers = emptySet()) else this
-    fun connected() = if (phase == AdbPhase.CONNECTING) copy(phase = AdbPhase.CONNECTED, helpers = emptySet()) else this
+    fun pairingStarted() = copy(phase = AdbPhase.PAIRING, helpers = emptySet(), checked = emptySet())
+    fun pairingFinished(success: Boolean) = copy(phase = if (success) AdbPhase.PAIRED else AdbPhase.UNPAIRED, helpers = emptySet(), checked = emptySet())
+    fun connecting() = if (phase == AdbPhase.PAIRED) copy(phase = AdbPhase.CONNECTING, helpers = emptySet(), checked = emptySet()) else this
+    fun connected() = if (phase == AdbPhase.CONNECTING) copy(phase = AdbPhase.CONNECTED, helpers = emptySet(), checked = emptySet()) else this
     fun helperResult(helper: AdbHelper, ready: Boolean): AdbBridgeState {
         if (phase != AdbPhase.CONNECTED) return this
-        return copy(helpers = if (ready) helpers + helper else helpers - helper)
+        return copy(checked = checked + helper, helpers = if (ready) helpers + helper else helpers - helper)
     }
     /** Losing the session invalidates every Binder, not the stored pairing identity. */
     fun disconnected() = copy(phase = if (phase == AdbPhase.UNPAIRED || phase == AdbPhase.PAIRING) AdbPhase.UNPAIRED else AdbPhase.PAIRED,
-        helpers = emptySet())
+        helpers = emptySet(), checked = emptySet())
     fun forget() = AdbBridgeState()
 }
 

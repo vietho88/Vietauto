@@ -54,7 +54,7 @@ object CaptureOrder {
         CaptureMethod.AUDIO_POLICY -> listOf(env.privileged)
         CaptureMethod.ROOT_POLICY -> listOf(env.root)
         CaptureMethod.SHIZUKU_POLICY -> listOf(env.shizuku)
-        CaptureMethod.SHIZUKU -> listOf(env.root, env.shizuku)
+        CaptureMethod.SHIZUKU -> listOf(env.root, env.shizuku, env.adb)
         CaptureMethod.PLAYBACK_CAPTURE -> listOf(env.playbackCapture)
     }
 
@@ -62,7 +62,7 @@ object CaptureOrder {
     fun offers(env: Env, method: CaptureMethod): Boolean = means(env, method).any { it }
 
     /** The helper the mixed-stream method ([CaptureMethod.SHIZUKU], Shizuku or root) records with. */
-    enum class MixedHelper { ROOT, SHIZUKU }
+    enum class MixedHelper { ROOT, SHIZUKU, ADB }
 
     /**
      * Which helper [CaptureMethod.SHIZUKU] uses, given the methods that already [failed] in this
@@ -71,6 +71,7 @@ object CaptureOrder {
      * Root no longer usable is no longer in [env]. Null when neither is offered.
      */
     fun mixedHelper(env: Env, failed: Set<CaptureMethod>): MixedHelper? = when {
+        env.adb -> MixedHelper.ADB
         env.root && (!env.shizuku || CaptureMethod.ROOT_POLICY !in failed) -> MixedHelper.ROOT
         env.shizuku -> MixedHelper.SHIZUKU
         else -> null

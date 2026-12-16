@@ -455,6 +455,7 @@ private fun whyText(e: CaptureStatus.Entry): String = when (e.state) {
         Reason.SHIZUKU_NOT_INSTALLED -> R.string.audio_why_shizuku_not_installed
         Reason.SHIZUKU_NOT_RUNNING -> R.string.audio_why_shizuku_not_running
         Reason.SHIZUKU_NOT_ALLOWED -> R.string.audio_why_shizuku_not_allowed
+        Reason.ADB_OFF -> R.string.audio_why_adb
         Reason.NO_CONSENT, null -> R.string.audio_why_no_consent
     })
 }

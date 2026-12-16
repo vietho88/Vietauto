@@ -732,7 +732,7 @@ private fun Setup(state: ProjectionService.State, refresh: Int, recheck: () -> U
     var granting by remember { mutableStateOf(false) }
     Section(stringResource(R.string.setup_finish_title)) {
         for (row in rows) when (row.item) {
-            SetupChecklist.Item.SHIZUKU_GRANT -> Check(stringResource(R.string.shizuku_setup_title),
+            SetupChecklist.Item.SHIZUKU_GRANT -> Check(if (privileged.adb) "Cấp quyền cho VietAuto qua ADB" else stringResource(R.string.shizuku_setup_title),
                 stringResource(if (granting) R.string.shizuku_setup_working else R.string.shizuku_setup_subtitle), row.done) {
                 if (granting) return@Check
                 granting = true

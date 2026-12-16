@@ -44,6 +44,7 @@ object CaptureReplan {
 
     private fun what(before: CaptureOrder.Env, now: CaptureOrder.Env, forcedBefore: CaptureMethod?, forcedNow: CaptureMethod?): String = when {
         forcedBefore != forcedNow -> "the capture method was changed"
+        !before.adb && now.adb -> "ADB is available now"
         !before.shizuku && now.shizuku -> "Shizuku is available now"
         !before.root && now.root -> "root is available now"
         !before.privileged && now.privileged -> "system audio routing is available now"

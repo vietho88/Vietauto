@@ -193,7 +193,11 @@ object RootHandover {
     /** Sends [binder] to [appPackage] only, with [token]; false if Android refused the broadcast. */
     fun handBack(context: Context, action: String, appPackage: String, token: String, binder: IBinder): Boolean = runCatching {
         val bundle = Bundle().apply { putBinder(EXTRA_BINDER, binder) }
-        context.sendBroadcast(Intent(action).setPackage(appPackage).putExtra(EXTRA_TOKEN, token).putExtra(EXTRA_BUNDLE, bundle))
+        // ContextWrapper.sendBroadcast delegates to its base ContextImpl. Supply the
+        // actual shell package context when the sender is adbd's shell process.
+        val sender = if (android.os.Process.myUid() == 2000)
+            context.createPackageContext("com.android.shell", 0) else context
+        sender.sendBroadcast(Intent(action).setPackage(appPackage).putExtra(EXTRA_TOKEN, token).putExtra(EXTRA_BUNDLE, bundle))
     }.onFailure { Log.w(TAG, "could not hand the binder back", it) }.isSuccess
 
     /** Ends this process once stdin ends (AARE closed it, or died), so no root helper is left behind. */
