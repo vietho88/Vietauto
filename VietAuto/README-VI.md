@@ -1,4 +1,4 @@
-# VietAuto VF6 · bản thử nghiệm 0.3.0
+# VietAuto VF6 · bản thử nghiệm 0.5.0
 
 Ứng dụng cài trên **điện thoại Android**, kết nối cổng Android Auto của VF6. Nền tảng là [AARE](https://github.com/prototux/AARE), có thêm workspace chọn ứng dụng điện thoại và chia 1–4 ô theo hướng thiết kế TPlay. Giấy phép và nguồn gốc nằm trong [UPSTREAM.md](UPSTREAM.md) và [LICENSE](LICENSE).
 
@@ -20,6 +20,12 @@ Mỗi app hiển thị giao diện điện thoại trên màn hình phụ, có t
 Giao diện và thông báo của VietAuto dùng tiếng Việt, không phụ thuộc ngôn ngữ điện thoại. Trang Giới thiệu đã được bỏ; thông tin giấy phép/nguồn gốc mã được giữ trong bộ mã nguồn.
 
 Cấu hình 0.3.0 theo yêu cầu chủ repo bật sẵn **Chế độ hành khách** một lần khi nâng cấp hoặc cài mới. Với chế độ này, VietAuto không tự ẩn ứng dụng chỉ vì xe chuyển từ đỗ sang chạy; bộ chọn và kéo khung cũng tiếp tục có sẵn. Có thể tắt trong **Giao diện bảng lái → Chế độ hành khách**; lựa chọn tắt được giữ qua các lần mở app. Chỉ hành khách thao tác/xem video khi xe di chuyển. Giới hạn của Android, DRM hoặc ứng dụng bên ngoài vẫn có thể ảnh hưởng.
+
+## Thanh dock tùy chỉnh 0.5.0
+
+Mở **Cài đặt → Thanh dock** để đặt vị trí bốn cạnh, kích thước, nền, bo tròn, căn giữa và xem trước trực tiếp. Tự ẩn sau 5 giây hoặc dùng nút nổi kéo được. Giữ tay nắm để sắp xếp các mục và vạch chia; mũi tên chuyển nhóm, × xóa mục. Có thể thêm ứng dụng và tạo tổ hợp 1–4 ứng dụng với bố cục/tỷ lệ riêng.
+
+Trên xe, nút **Chọn bố cục → Chỉnh khung** bật các đường chia có thể kéo; dấu ✓ kết thúc chỉnh. Dock tự nhớ lựa chọn, không khởi động lại ứng dụng khi tự ẩn/hiện. Hướng dẫn đầy đủ: [DOCK.md](../docs/DOCK.md).
 
 ## Có trong bản này
 

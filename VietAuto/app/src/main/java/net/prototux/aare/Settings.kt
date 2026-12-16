@@ -17,6 +17,9 @@ import net.prototux.aare.car.CarKeyMapCodec
 
 /** User settings, in one SharedPreferences file. */
 class Settings(context: Context) {
+    var dock: net.prototux.aare.dock.DockConfig
+        get() = net.prototux.aare.dock.DockConfig.parse(prefs.getString("vf6_dock_v1", null))
+        set(value) = prefs.edit { putString("vf6_dock_v1", value.toJson()) }
     var workspace: net.prototux.aare.workspace.WorkspaceConfig
         get() = net.prototux.aare.workspace.WorkspaceConfig.parse(prefs.getString("vf6_workspace", null))
         set(value) = prefs.edit { putString("vf6_workspace", value.toJson()) }

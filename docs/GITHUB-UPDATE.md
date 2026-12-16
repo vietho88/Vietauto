@@ -14,7 +14,7 @@ Dùng `scripts/make_update_manifest.py APK VERSION NOTES OUTPUT` để tạo `up
 
 ## Phát hành thủ công
 
-Tạo Release có tag dạng `v0.3.0`, ghi chú phát hành và đính kèm đúng một APK, ví dụ `VietAuto-VF6-0.3.0.apk`. APK phải có `versionName=0.3.0-vf6`, `versionCode` lớn hơn bản cài (bản 0.3.0 dùng code 3), cùng package `net.prototux.aare.vf6` và cùng khóa ký. Chọn Release chính thức, không đánh dấu draft/prerelease. Khi có Release mới, app có thể tải và cài từ màn hình cập nhật.
+Tạo Release có tag dạng `v0.6.0`, ghi chú phát hành và đính kèm đúng một APK, ví dụ `VietAuto-VF6-0.6.0.apk`. APK phải có `versionName=0.6.0-vf6`, `versionCode` lớn hơn bản cài (bản 0.5.0 dùng code 9), cùng package `net.prototux.aare.vf6` và cùng khóa ký. Chọn Release chính thức, không đánh dấu draft/prerelease. Khi có Release mới, app có thể tải và cài từ màn hình cập nhật.
 
 ## Phát hành bằng GitHub Actions
 

@@ -143,6 +143,20 @@ fun CarShell(
     /** Insets the UI into the head unit's visible area (the codec frame minus its margins). */
     modifier: Modifier = Modifier,
 ) {
+    // The workspace supplies its own configurable dock. Keep the same full-screen composition
+    // for all dock modes, even when disabled, rather than stacking a second app rail beside it.
+    val workspace = (state.screen as? CarScreen.App)?.let { state.app(it.appId)?.kind == CarAppKind.WORKSPACE } == true
+    if (workspace && state.secondaryAppId == null) {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize().carBackdrop()) {
+            Box(Modifier.fillMaxSize().then(modifier).rotaryWrap()) {
+                ContentArea(state, actions, appContent, navMap, Modifier.fillMaxSize())
+                overlay(Modifier.align(Alignment.BottomCenter))
+                OverMap { NoticeOverlay(state, actions, Modifier.align(Alignment.TopCenter)) }
+                CallOverlay(state, actions, Modifier.align(Alignment.TopCenter))
+            }
+        }
+        return
+    }
     when (state.layout) {
         CarLayout.DOCK -> { DockShell(state, actions, appContent, navMap, overlay, modifier.rotaryWrap()); return }
         CarLayout.CLASSIC -> { ClassicShell(state, actions, appContent, navMap, overlay, modifier.rotaryWrap()); return }

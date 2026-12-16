@@ -33,6 +33,7 @@ object SettingsBackup {
      */
     val ALLOWED: Map<String, Type> = mapOf(
         "vf6_workspace" to Type.STRING,
+        "vf6_dock_v1" to Type.STRING, // references only; importing never grants app or Shizuku access
         "verbose_protocol_log" to Type.BOOLEAN,
         "wireless" to Type.BOOLEAN,
         "check_updates" to Type.BOOLEAN,

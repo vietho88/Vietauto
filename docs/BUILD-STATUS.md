@@ -1,23 +1,21 @@
-# Kết quả build VietAuto VF6 0.3.0
+# Kết quả build VietAuto VF6 0.5.0
 
-Ngày: 15/12/2026. Máy mục tiêu: Samsung S24 Ultra / One UI 9 và VinFast VF6.
+Ngày: 16/12/2026. Bản thanh dock tùy chỉnh, dựa trên main 0.4.4 (`359c66d`).
 
-- Gradle: **BUILD SUCCESSFUL** từ mã nguồn đóng gói.
-- **1,539 kiểm thử / 213 suite, 0 thất bại, 0 lỗi, 0 bỏ qua.** Bao gồm kiểm tra đọc nguồn cập nhật tĩnh, dự phòng khi mất mạng/JSON sai/thiếu hash/nguồn APK sai, lỗi tiếng Việt và độ đầy đủ tài nguyên.
-- Đối chiếu **1,411 mục tài nguyên**: tiếng Việt đầy đủ và giữ nguyên tham số định dạng so với bản trước; không còn tên hiển thị AARE. APK chỉ chứa mặc định tiếng Việt và locale `vi`.
-- Cấu hình Hành khách theo yêu cầu được áp dụng một lần khi nâng cấp/cài mới, có thông báo trên trang chủ và công tắc tắt lại. Bộ kiểm thử gồm chính sách hiển thị mọi ứng dụng ở chế độ Hành khách; thay đổi tốc độ xe không làm thay đổi chế độ này. Chưa xác minh trên thiết bị thật.
-- APK: `net.prototux.aare.vf6`, `versionCode=3`, `versionName=0.3.0-vf6`; min SDK 23, target/compile SDK 37. Nhãn: `VietAuto VF6`.
-- Đã xác minh chữ ký APK, cùng chứng chỉ với bản 0.2.0: `8b04cadaeeb2205fc541153f6c62010d5aadb1bb979d1ab6f8363a053d1bcdc1`.
-- Workflow phát hành đã được parse YAML và cập nhật tạo/đính kèm/đẩy `update.json`. Chưa thực thi trên GitHub; các secret ký APK vẫn cần cấu hình nếu muốn chạy Actions.
+- **1.594 kiểm thử JVM / 223 lớp**, không thất bại, lỗi hay bỏ qua. Bao gồm 11 kiểm thử mới cho lưu kiểu dock, kéo qua vạch chia, chuyển nhóm, giới hạn danh sách, JSON không hợp lệ, vị trí nút nổi và sao lưu không tự cấp quyền.
+- **6 trường hợp dựng giao diện Compose**: trang điện thoại, dock dưới, dock trái nền mờ, nút nổi, tự ẩn và giữ mở khi chỉnh khung. Đã xem ảnh để rà tương phản chữ và bố cục.
+- Chuỗi 15 khung hình trong 7 giây xác nhận dock tự ẩn; khi giữ chế độ chỉnh thì dock còn hiển thị. Vùng ứng dụng luôn **1280 × 720** trong bài kiểm tra tự ẩn, không đổi kích thước theo timer.
+- Debug build/test và signed release build: **BUILD SUCCESSFUL**. Release đã qua `lintVitalRelease`.
+- APK release: `net.prototux.aare.vf6`, `versionCode=9`, `versionName=0.5.0-vf6`, nhãn `VietAuto VF6`; không bật debuggable. Min SDK 23, compile/target SDK 37; tài nguyên mặc định tiếng Việt và locale `vi`.
+- Đã xác minh chữ ký APK 0.5.0 và đối chiếu APK 0.4.4 tải từ GitHub: cùng chứng chỉ SHA-256 `8b04cadaeeb2205fc541153f6c62010d5aadb1bb979d1ab6f8363a053d1bcdc1`, cho phép cài đè giữ dữ liệu.
+- Có đầy đủ **1.541 mục tài nguyên tiếng Việt**. Cấu hình dock được giữ trong sao lưu cài đặt; nhập tệp không cấp quyền Shizuku/ứng dụng.
 
-APK: [Tải VietAuto 0.3.0](https://github.com/vietho88/Vietauto/releases/download/v0.3.0/VietAuto-VF6-0.3.0.apk).
+APK: [Tải VietAuto 0.5.0](https://github.com/vietho88/Vietauto/releases/download/v0.5.0/VietAuto-VF6-0.5.0.apk).
 
-SHA-256: `48a7967ffee2954f11a0255bef2c249a5f6e767aad2b332ec0bd22691c76e8d3`
+SHA-256: `23a424675b715456b3334e03d329d76a3ff35a8b0b3c19514cc384a611c46dae`
 
-Nguồn cập nhật là tệp `update.json` công khai trên nhánh main, dự phòng bằng tệp cùng tên đính kèm Release. Bộ cập nhật không gọi REST API và không chứa token GitHub. APK kiểm tra dung lượng, SHA-256, mã ứng dụng, phiên bản và khóa ký trước khi mở trình cài đặt.
+Hướng dẫn và ảnh: [DOCK.md](DOCK.md). Các ô màu trong ảnh dựng là nội dung minh họa; ảnh không phải ảnh chụp trên xe.
 
-Bản 0.2.0 vẫn có lỗi bộ cập nhật cũ: cần tải/cài đè APK 0.3.0 một lần, không gỡ app. Giữ cùng khóa ký và mã ứng dụng để giữ cài đặt.
+Chưa kiểm thử cảm ứng, màn hình ảo Shizuku và độ trễ thực tế trên S24 Ultra / One UI 9 và VF6. Kiểm thử JVM và Layoutlib không thay thế thử nghiệm thiết bị. Các giới hạn riêng của Android/ứng dụng bên ngoài vẫn có thể áp dụng.
 
-Chưa chạy giao diện/cảm ứng/Shizuku, chính sách gỡ lỗi nền hoặc USB/Wi-Fi trên S24 Ultra / One UI 9 và VF6 thực tế. Kiểm thử JVM và xác minh APK không thay thế thử nghiệm trên thiết bị. Các ứng dụng khác và thông báo do Android cung cấp dùng ngôn ngữ của chính chúng.
-
-Báo cáo cục bộ: `VietAuto/app/build/reports/tests/testDebugUnitTest/index.html`, `docs/research/test-summary-0.3.0.json`.
+Báo cáo cục bộ: `VietAuto/app/build/reports/tests/testDebugUnitTest/index.html`, `docs/research/test-summary-0.5.0.json`, `docs/research/dock-render.log`, `docs/research/dock-motion.log`, `docs/research/release-build-0.5.0.log`.

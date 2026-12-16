@@ -250,6 +250,7 @@ private enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: Image
     DEBUG_AUTOMATION(R.string.debug_automation_title, R.string.debug_automation_subtitle, Icons.Rounded.Tune),
     SUPPORT(R.string.support_title, R.string.support_subtitle, Icons.Rounded.BugReport),
     UPDATES(R.string.app_update_title, R.string.app_update_subtitle, Icons.Rounded.SystemUpdate),
+    DOCK(R.string.dock_title, R.string.dock_subtitle, Icons.Rounded.Tune),
     WORKSPACE(R.string.workspace_quick_setup, R.string.workspace_quick_hint, Icons.Rounded.Dashboard),
     CAR_SCREEN(R.string.setup_page_car_screen_title, R.string.setup_page_car_screen_subtitle, Icons.Rounded.Dashboard),
     APPS(R.string.setup_page_apps_title, R.string.setup_page_apps_subtitle, Icons.Rounded.Apps),
@@ -264,7 +265,7 @@ private enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: Image
     VISUALS(R.string.visuals_title, R.string.visualizer_toggle_subtitle, Icons.Rounded.GraphicEq, parent = AUDIO),
 }
 
-private val VietAutoPhoneColors = darkColorScheme(
+internal val VietAutoPhoneColors = darkColorScheme(
     primary = Color(0xFFA9BDFF), onPrimary = Color(0xFF152955),
     primaryContainer = Color(0xFF28458F), onPrimaryContainer = Color(0xFFE3EBFF),
     background = Color(0xFF0E111A), onBackground = Color(0xFFF0F2FC),
@@ -383,7 +384,7 @@ private fun Home() {
                                 }
                                 item {
                                     PageGroup(
-                                        listOf(Page.WORKSPACE, Page.CAR_SCREEN, Page.AUDIO, Page.ASSISTANT, Page.MESSAGES),
+                                        listOf(Page.WORKSPACE, Page.DOCK, Page.CAR_SCREEN, Page.AUDIO, Page.ASSISTANT, Page.MESSAGES),
                                     ) { page = it }
                                 }
                             }
@@ -416,6 +417,7 @@ private fun Home() {
                         Page.DEBUG_AUTOMATION -> item { net.prototux.aare.debugcontrol.DebugAutomationScreen() }
                         Page.SUPPORT -> item { SupportReport() }
                         Page.UPDATES -> item { net.prototux.aare.updates.GitHubUpdateScreen() }
+                        Page.DOCK -> item { net.prototux.aare.dock.DockSettings(settings) }
                         Page.WORKSPACE -> item { StandaloneAppsSection(settings, ctx) }
                         Page.CAR_SCREEN -> {
                             item { CarScreenSettings(settings, refresh) }

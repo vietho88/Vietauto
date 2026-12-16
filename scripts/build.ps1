@@ -22,5 +22,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Gradle failed: $LASTEXITCODE" }
     $output = Join-Path $workspace 'dist'
     New-Item -ItemType Directory -Path $output -Force | Out-Null
-    Copy-Item -LiteralPath 'app\build\outputs\apk\debug\app-debug.apk' -Destination (Join-Path $output 'VietAuto-VF6-0.3.0-debug.apk')
+    $apkMetadata = Get-Content 'app\build\outputs\apk\debug\output-metadata.json' -Raw | ConvertFrom-Json
+    $apkVersion = $apkMetadata.elements[0].versionName -replace '-vf6$', ''
+    Copy-Item -LiteralPath 'app\build\outputs\apk\debug\app-debug.apk' -Destination (Join-Path $output "VietAuto-VF6-$apkVersion-debug.apk")
 } finally { Pop-Location }

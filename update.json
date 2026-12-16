@@ -1,9 +1,9 @@
 {
-  "version": "0.4.4",
-  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.4.4",
-  "notes": "- Báo trạng thái kết nối và Shizuku rõ hơn. Dashboard và những ô đang chạy vẫn được giữ; hướng dẫn hiện tại ô gặp lỗi, nút mở Shizuku nằm trên điện thoại.\n- Lưu ứng dụng và tỷ lệ các ô cho **Đi làm** và **Đi xa**, rồi mở từ dock. VietAuto giữ bố cục cũ nếu ứng dụng trong mẫu mới không mở được.\n- **Cài đặt → Báo lỗi** có nhật ký sự cố tùy chọn: tối đa khoảng 20 giây trước và sau khi mất kết nối hoặc mất ô hiển thị. Chỉ lưu sự kiện kỹ thuật đã lọc; xem trước rồi mới sao chép hoặc chia sẻ. Mặc định tắt, không tự gửi.\n\nKhông phải bản vá lỗi màn đen khi tắt màn điện thoại trên Android 17. Chưa kiểm thử trên VF6 thực tế.\n",
-  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.4.4/VietAuto-VF6-0.4.4.apk",
-  "name": "VietAuto-VF6-0.4.4.apk",
-  "size": 19040752,
-  "sha256": "3408bfbc52a60a1e4d5cba1fada35933d0dbab74a9fae8326aebac28764ae56b"
+  "version": "0.5.0",
+  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.5.0",
+  "notes": "VietAuto VF6 0.5.0 · Thanh dock tùy chỉnh\n\n- Trang Thanh dock mới, có bản xem trước tương tác và giao diện tiếng Việt.\n- Bật/tắt; đặt dock ở bốn cạnh; chọn bốn kích thước, ba kiểu nền, bo tròn và căn giữa.\n- Tự ẩn sau 5 giây, vuốt mép để mở lại; hoặc thu thành nút nổi kéo được, nhớ vị trí. Hai chế độ tự loại trừ nhau.\n- Kéo sắp xếp nút và vạch chia, chuyển nhóm, xóa và khôi phục mặc định. Mỗi nhóm có thể cuộn riêng.\n- Lối tắt Quay lại, Danh sách ứng dụng, Chọn bố cục, Trang chủ, Đi làm và Đi xa.\n- Thêm ứng dụng hoặc tổ hợp có tên gồm 1–4 ứng dụng, bố cục và tỷ lệ riêng. Giữ bố cục cũ khi mở tổ hợp thất bại.\n- Dock thay cho thanh phụ cũ trong màn hình chia ô; không còn hai thanh điều hướng cùng lúc. Ẩn/hiện dock không khởi động lại các ô.\n- Kèm cấu hình dock trong sao lưu cài đặt; nhập tệp không tự cấp quyền ứng dụng.\n\nMở Cài đặt → Thanh dock trên điện thoại. Cài đè lên 0.4.4 bằng cùng khóa ký, giữ dữ liệu và các mẫu đã lưu. Có thể cập nhật trong ứng dụng.\n\nChưa kiểm thử trên S24 Ultra / One UI 9 và VF6 thực tế.\n",
+  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.5.0/VietAuto-VF6-0.5.0.apk",
+  "name": "VietAuto-VF6-0.5.0.apk",
+  "size": 19134040,
+  "sha256": "23a424675b715456b3334e03d329d76a3ff35a8b0b3c19514cc384a611c46dae"
 }

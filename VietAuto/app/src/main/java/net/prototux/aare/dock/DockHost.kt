@@ -1,0 +1,213 @@
+package net.prototux.aare.dock
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import net.prototux.aare.R
+import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.car.onTouched
+import net.prototux.aare.ui.theme.LocalCarControlScale
+import net.prototux.aare.workspace.WorkspaceApp
+import kotlin.math.roundToInt
+
+/** The content has exactly one composition location in every mode and dock position.
+ * Visibility changes overlay only; virtual displays never resize for an auto-hide timer. */
+@Composable
+internal fun DockHost(
+    config: DockConfig,
+    apps: List<WorkspaceApp>,
+    modifier: Modifier = Modifier,
+    holdOpen: Boolean = false,
+    layoutEditing: Boolean = false,
+    onPosition: (Float, Float) -> Unit,
+    onAction: (DockEntry) -> Unit,
+    content: @Composable (Modifier) -> Unit,
+) {
+    val c = config.normalized()
+    var expanded by remember(c.mode) { mutableStateOf(c.mode != DockMode.FLOATING) }
+    var activity by remember { mutableIntStateOf(0) }
+    var touching by remember { mutableStateOf(false) }
+    val action by rememberUpdatedState(onAction)
+    val savePosition by rememberUpdatedState(onPosition)
+    val scale = LocalCarControlScale.current.coerceIn(1f, 1.5f)
+    val thickness = (c.size.extent + 16).dp * scale
+    val density = LocalDensity.current
+    LaunchedEffect(c.mode, c.enabled, c.position, c.size, c.background, c.rounded, c.centered, c.entries) {
+        expanded = c.mode != DockMode.FLOATING; activity++
+    }
+    LaunchedEffect(c.mode, c.enabled, expanded, activity, holdOpen, touching) {
+        if (c.enabled && c.mode == DockMode.AUTO_HIDE && expanded && !holdOpen && !touching) {
+            delay(DockConfig.HIDE_AFTER_MS)
+            expanded = false
+        }
+    }
+    val progress by animateFloatAsState(if (expanded || holdOpen || c.mode == DockMode.PINNED) 0f else 1f, label = "dock-slide")
+    BoxWithConstraints(modifier.clipToBounds()) {
+        val fixed = c.enabled && c.mode == DockMode.PINNED
+        val dockThickness = thickness.coerceAtMost(if (c.position.vertical) maxWidth / 2 else maxHeight / 2)
+        val reserve = if (fixed) dockThickness else 0.dp
+        // Do not branch around content: retaining the call site is essential for Android surfaces.
+        content(Modifier.fillMaxSize().padding(
+            start = if (c.position == DockPosition.LEFT) reserve else 0.dp,
+            end = if (c.position == DockPosition.RIGHT) reserve else 0.dp,
+            top = if (c.position == DockPosition.TOP) reserve else 0.dp,
+            bottom = if (c.position == DockPosition.BOTTOM) reserve else 0.dp))
+        if (c.enabled) {
+            if (c.mode == DockMode.FLOATING && expanded && !holdOpen) {
+                val close = stringResource(R.string.dock_close)
+                Box(Modifier.fillMaxSize().semantics { contentDescription = close }
+                    .carClickable(RectangleShape) { expanded = false })
+            }
+            val alignment = when (c.position) {
+                DockPosition.BOTTOM -> Alignment.BottomCenter; DockPosition.TOP -> Alignment.TopCenter
+                DockPosition.LEFT -> Alignment.CenterStart; DockPosition.RIGHT -> Alignment.CenterEnd
+            }
+            // Keep the strip composed during its transition; the hidden strip is outside bounds.
+            if ((c.mode != DockMode.FLOATING || expanded || holdOpen) &&
+                (c.mode != DockMode.AUTO_HIDE || expanded || holdOpen || progress < .999f)) {
+                val travel = with(density) { dockThickness.roundToPx() }
+                val offset = when (c.position) {
+                    DockPosition.TOP -> IntOffset(0, (-travel * progress).roundToInt())
+                    DockPosition.BOTTOM -> IntOffset(0, (travel * progress).roundToInt())
+                    DockPosition.LEFT -> IntOffset((-travel * progress).roundToInt(), 0)
+                    DockPosition.RIGHT -> IntOffset((travel * progress).roundToInt(), 0)
+                }
+                DockStrip(c, apps, layoutEditing, Modifier.align(alignment).offset { offset }.then(
+                    if (c.position.vertical) Modifier.width(dockThickness).fillMaxHeight() else Modifier.height(dockThickness).fillMaxWidth())
+                    .pointerInput(Unit) {
+                        try { awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                touching = event.changes.any { it.pressed }
+                                activity++
+                            }
+                        } } finally { touching = false }
+                    }, onAction = { entry ->
+                        activity++
+                        action(entry)
+                        if (c.mode == DockMode.FLOATING) expanded = false
+                    })
+            }
+            if (c.mode == DockMode.AUTO_HIDE && !expanded && !holdOpen) {
+                var inward by remember(c.position) { mutableFloatStateOf(0f) }
+                val threshold = with(density) { 18.dp.toPx() }
+                val description = stringResource(R.string.dock_show)
+                Box(Modifier.align(alignment).then(if (c.position.vertical) Modifier.width(20.dp).fillMaxHeight()
+                    else Modifier.height(20.dp).fillMaxWidth())
+                    .pointerInput(c.position) {
+                        detectDragGestures(onDragStart = { inward = 0f }) { change, delta ->
+                            inward += when (c.position) { DockPosition.LEFT -> delta.x; DockPosition.RIGHT -> -delta.x
+                                DockPosition.TOP -> delta.y; DockPosition.BOTTOM -> -delta.y }
+                            if (inward >= threshold) { change.consume(); expanded = true; activity++ }
+                        }
+                    }.semantics { contentDescription = description }
+                    .carClickable(RectangleShape) { expanded = true; activity++ }, contentAlignment = alignment) {
+                    Box(Modifier.padding(4.dp).then(if (c.position.vertical) Modifier.width(4.dp).height(40.dp)
+                        else Modifier.height(4.dp).width(40.dp)).background(MaterialTheme.colorScheme.primary.copy(alpha = .8f), CircleShape))
+                }
+            }
+            if (c.mode == DockMode.FLOATING && !expanded && !holdOpen) {
+                val button = 56.dp * scale
+                val maxX = with(density) { (maxWidth - button).coerceAtLeast(0.dp).toPx() }
+                val maxY = with(density) { (maxHeight - button).coerceAtLeast(0.dp).toPx() }
+                var fx by remember(c.floatX) { mutableFloatStateOf(c.floatX) }
+                var fy by remember(c.floatY) { mutableFloatStateOf(c.floatY) }
+                val desc = stringResource(R.string.dock_float_description)
+                Box(Modifier.offset { IntOffset((fx * maxX).roundToInt(), (fy * maxY).roundToInt()) }
+                    .size(button).shadow(10.dp, CircleShape).clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)))
+                    .pointerInput(maxX, maxY) {
+                        fun persist() { savePosition(fx, fy) }
+                        detectDragGestures(onDragEnd = { persist() }, onDragCancel = { persist() }) { change, delta ->
+                            change.consume()
+                            if (maxX > 0) fx = (fx + delta.x / maxX).coerceIn(0f, 1f)
+                            if (maxY > 0) fy = (fy + delta.y / maxY).coerceIn(0f, 1f)
+                        }
+                    }.semantics { contentDescription = desc }.carClickable(CircleShape) { expanded = true; activity++ },
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Apps, null, Modifier.size(28.dp * scale), tint = MaterialTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boolean, modifier: Modifier, onAction: (DockEntry) -> Unit) {
+    val (start, end) = config.groups
+    val vertical = config.position.vertical
+    val colors = MaterialTheme.colorScheme
+    val shape = RoundedCornerShape(if (config.rounded) 100.dp else 18.dp)
+    val size = config.size.extent.dp * LocalCarControlScale.current.coerceIn(1f, 1.5f)
+    @Composable fun group(entries: List<DockEntry>, mod: Modifier) {
+        val background = when (config.background) {
+            DockBackground.SOLID -> colors.surfaceContainerHigh
+            DockBackground.GLASS -> colors.surfaceContainerHigh.copy(alpha = .76f)
+            DockBackground.TRANSPARENT -> Color.Transparent
+        }
+        Box(mod.clip(shape).background(background)
+            .then(if (config.background == DockBackground.TRANSPARENT) Modifier else Modifier.border(1.dp, colors.outlineVariant.copy(alpha = .5f), shape))
+            .padding(4.dp)) {
+            @Composable fun buttons() { entries.forEach { entry -> key(entry.id) {
+                val label = if (entry.kind == DockKind.LAYOUT && editing) stringResource(R.string.dash_layout_done) else entryLabel(entry, apps)
+                val buttonShape = if (config.rounded) CircleShape else RoundedCornerShape(12.dp)
+                Column(Modifier.size(size).clip(buttonShape)
+                    .semantics { contentDescription = label }
+                    .carClickable(buttonShape) { onAction(entry) }.padding(3.dp),
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    val iconSize = config.size.icon.dp * LocalCarControlScale.current.coerceIn(1f, 1.5f)
+                    if (entry.kind == DockKind.LAYOUT && editing) Icon(Icons.Rounded.Check, null, Modifier.size(iconSize), tint = colors.primary)
+                    else DockEntryIcon(entry, apps, iconSize)
+                    if (!config.rounded && config.size != DockSize.SMALL) Text(label,
+                        color = colors.onSurface, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            } } }
+            // Each group scrolls independently; the second group can never steal all touch targets.
+            if (vertical) Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(2.dp)) { buttons() }
+            else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) { buttons() }
+        }
+    }
+    if (vertical) Column(modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = if (config.centered) Arrangement.Center else Arrangement.SpaceBetween) {
+        if (start.isNotEmpty()) group(start, Modifier.weight(1f, fill = false))
+        if (start.isNotEmpty() && end.isNotEmpty()) Spacer(Modifier.height(8.dp))
+        if (end.isNotEmpty()) group(end, Modifier.weight(1f, fill = false))
+    } else Row(modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (config.centered) Arrangement.Center else Arrangement.SpaceBetween) {
+        if (start.isNotEmpty()) group(start, Modifier.weight(1f, fill = false))
+        if (start.isNotEmpty() && end.isNotEmpty()) Spacer(Modifier.width(8.dp))
+        if (end.isNotEmpty()) group(end, Modifier.weight(1f, fill = false))
+    }
+}

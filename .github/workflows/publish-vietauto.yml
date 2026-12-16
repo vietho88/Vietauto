@@ -4,10 +4,10 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Version, for example 0.3.0'
+        description: 'Version, for example 0.6.0'
         required: true
       version_code:
-        description: 'Integer greater than the installed versionCode (current: 3)'
+        description: 'Integer greater than the installed versionCode (current: 9)'
         required: true
       release_notes:
         description: 'Notes displayed inside VietAuto'
@@ -40,7 +40,7 @@ jobs:
           python3 - <<'PY'
           import os, re
           assert re.fullmatch(r'[0-9]+\.[0-9]+\.[0-9]+', os.environ['VERSION_NAME']), 'Invalid version'
-          assert os.environ['VERSION_CODE'].isdigit() and int(os.environ['VERSION_CODE']) > 3, 'Invalid versionCode'
+          assert os.environ['VERSION_CODE'].isdigit() and int(os.environ['VERSION_CODE']) > 9, 'Invalid versionCode'
           PY
       - name: Prepare signing key
         env:

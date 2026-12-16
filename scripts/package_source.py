@@ -1,11 +1,13 @@
 """Package the corresponding source, keeping build caches and signing keys out."""
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
+import re
 
 root = Path(__file__).resolve().parent.parent
-destination = root / "dist" / "VietAuto-VF6-0.3.0-source.zip"
+version = re.search(r'versionName = "([0-9.]+)-vf6"', (root / "VietAuto/app/build.gradle.kts").read_text()).group(1)
+destination = root / "dist" / f"VietAuto-VF6-{version}-source.zip"
 destination.parent.mkdir(exist_ok=True)
-excluded = {"build", ".gradle", ".git", ".idea", "__pycache__"}
+excluded = {"build", ".gradle", ".git", ".idea", ".kotlin", ".cxx", ".externalNativeBuild", "__pycache__"}
 files = [p for p in (root / "VietAuto").rglob("*")
          if p.is_file() and not excluded.intersection(p.relative_to(root / "VietAuto").parts)
          and p.name != "local.properties" and p.suffix not in {".jks", ".keystore"}]
@@ -17,6 +19,7 @@ files.append(root / "README.md")
 files.append(root / ".gitignore")
 files.append(root / "LICENSE")
 files.extend((root / "docs").glob("*.md"))
+files.extend((root / "docs" / "images").glob("*.png"))
 with ZipFile(destination, "w", ZIP_DEFLATED) as archive:
     for path in sorted(set(files)):
         data = path.read_bytes()
