@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AdbBridgeStateTest {
+    @org.junit.Test fun staleTransportAfterSwitchingWifi() {
+        check(lostTransport(IllegalStateException("connect() must be called first")))
+        check(lostTransport(java.net.SocketException("closed")))
+        check(!lostTransport(IllegalStateException("helper unavailable")))
+        check(!lostTransport(SecurityException()))
+    }
+
     @org.junit.Test fun reconnectOnlyDuringCarSessionAndBoundRetries() {
         var retry = CarReconnect()
         check(!retry.tick(false, false).shouldTry)

@@ -45,6 +45,12 @@ internal class AdbClient private constructor(context: Context) : AbsAdbConnectio
 
     companion object {
         @Volatile private var client: AdbClient? = null
+        @Synchronized fun discard(expected: AdbClient? = client): Boolean {
+            if (client !== expected) return false
+            client = null
+            runCatching { expected?.disconnect() }
+            return true
+        }
         fun connectedNow(): Boolean = client?.isConnected == true
         @Synchronized fun get(context: Context): AdbClient = client ?: run {
             if (Security.getProvider("Conscrypt") == null) Security.insertProviderAt(Conscrypt.newProvider(), 1)

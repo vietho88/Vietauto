@@ -46,6 +46,16 @@ internal object AdbBridge {
     }
 
     fun isConnected(context: Context): Boolean = mutable.value.phase == AdbPhase.CONNECTED
+    // After a Wi-Fi change the library can report connected even though openStream fails.
+    // Only invalidate the exact client that failed. A delayed failure cannot close its successor.
+    @Synchronized fun transportLost(context: Context, client: AdbClient) {
+        if (!isConnected(context) || !AdbClient.discard(client)) return
+        checks?.cancel()
+        mutable.value = mutable.value.disconnected()
+        val app = context.applicationContext
+        scope.launch { net.prototux.aare.privileged.Privileged.refresh(app) }
+    }
+
     @Synchronized fun verify(context: Context) {
         if (!isConnected(context)) return
         checks?.cancel()
@@ -68,14 +78,21 @@ internal object AdbBridge {
         val app = context.applicationContext
         scope.launch {
             var retry = CarReconnect()
+            var wasConnected = false
             while (true) {
                 kotlinx.coroutines.delay(2000)
                 val car = net.prototux.aare.service.ProjectionService.state.value.connected
+                if (car && !wasConnected && isConnected(app)) {
+                    // Probe with a short-lived binding, without touching a pane or its launch state.
+                    scope.launch { runCatching { checkHelper(app, AdbHelper.LAUNCHER) } }
+                }
+                wasConnected = car
                 retry = retry.tick(car, isConnected(app) && AdbClient.connectedNow())
                 if (retry.shouldTry) resume(app)
                 if (isConnected(app) && !AdbClient.connectedNow()) synchronized(AdbBridge) {
                     if (isConnected(app) && !AdbClient.connectedNow()) {
                         checks?.cancel()
+                        AdbClient.discard()
                         mutable.value = mutable.value.disconnected()
                         if (car) retry = CarReconnect()
                         net.prototux.aare.privileged.Privileged.refresh(app)
@@ -108,7 +125,7 @@ internal object AdbBridge {
         pause(context, true)
         context.stopService(android.content.Intent(context, AdbPairingService::class.java))
         checks?.cancel()
-        runCatching { AdbClient.get(context).disconnect() }
+        AdbClient.discard()
         mutable.value = mutable.value.disconnected()
         net.prototux.aare.privileged.Privileged.refresh(context)
     }

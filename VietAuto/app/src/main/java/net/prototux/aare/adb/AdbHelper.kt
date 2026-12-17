@@ -42,7 +42,13 @@ internal class AdbHelperTransport<T : IInterface>(
         try {
             val command = RootHandover.command(context.applicationInfo.sourceDir, mainClass, listOf(context.packageName))
             // exec: is a raw, bidirectional stream. A terminal can echo or translate stdin.
-            val channel = AdbClient.get(context).openStream("exec:$command")
+            val client = AdbClient.get(context)
+            val channel = try {
+                client.openStream("exec:$command")
+            } catch (failure: Exception) {
+                if (lostTransport(failure)) AdbBridge.transportLost(context, client)
+                throw failure
+            }
             stream.set(channel)
             if (cancelled.get()) { unbind(); return }
             // ADB's output must be consumed or a full remote pipe can stall the helper.

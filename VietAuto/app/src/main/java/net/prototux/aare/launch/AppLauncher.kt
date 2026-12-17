@@ -52,7 +52,7 @@ class AppLauncher(private val context: Context, private val key: String, private
                 }
         }
         val h = b.connect(8_000)
-        b.bindError?.let { Log.w(TAG, "Shizuku bind failed", it) }
+        b.bindError?.let { Log.w(TAG, "Launch helper bind failed", it) }
         return h != null
     }
 

@@ -791,7 +791,7 @@
     <string name="standalone_need_root">Khởi động Shizuku và cấp quyền cho VietAuto trong phần Âm thanh, sau đó quay lại.</string>
     <string name="standalone_not_native">Ứng dụng điện thoại</string>
     <string name="standalone_starting">Đang mở ứng dụng…</string>
-    <string name="standalone_failed_no_helper">Không mở được %1$s: chưa có quyền Shizuku</string>
+    <string name="standalone_failed_no_helper">Chưa mở được %1$s. Kiểm tra cầu nối ADB trên điện thoại rồi mở lại ô.</string>
     <string name="standalone_failed_no_display">Không tạo được màn hình cho %1$s</string>
     <string name="standalone_failed_not_started">%1$s chưa khởi động được</string>
     <string name="standalone_paused_driving">Tạm dừng hình ảnh khi xe di chuyển.</string>

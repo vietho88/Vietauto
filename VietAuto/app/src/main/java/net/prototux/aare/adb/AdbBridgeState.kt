@@ -48,3 +48,7 @@ internal data class CarReconnect(val ticks: Int = 0) {
     }
     val shouldTry get() = ticks == 1 || ticks == 4 || ticks == 19 || ticks == 37
 }
+
+internal fun lostTransport(error: Exception): Boolean =
+    error is java.io.IOException ||
+        (error is IllegalStateException && error.message?.contains("connect() must be called first") == true)
