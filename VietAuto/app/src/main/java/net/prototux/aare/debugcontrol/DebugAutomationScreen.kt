@@ -32,6 +32,7 @@ fun DebugAutomationScreen(openAdb: () -> Unit) {
     val state by DebugAutomation.state.collectAsState()
     val car by ProjectionService.state.collectAsState()
     var offAfterExit by remember { mutableStateOf(prefs.offAfterExit) }
+    var recover by remember { mutableStateOf(prefs.recoverWireless) }
     var restore by remember { mutableStateOf(prefs.restoreOnCar) }
     var boot by remember { mutableStateOf(prefs.enableAfterBoot) }
     var seconds by remember { mutableIntStateOf(prefs.delaySeconds) }
@@ -77,6 +78,15 @@ fun DebugAutomationScreen(openAdb: () -> Unit) {
             val shizukuIntent = remember { context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api") }
             if (!online && !state.permission && shizukuIntent != null) TextButton(onClick = { context.startActivity(shizukuIntent) }) { Text("Mở Shizuku") }
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Tự tắt/bật gỡ lỗi Wi-Fi khi kết nối xe", style = MaterialTheme.typography.titleMedium)
+                Text("Ngay khi kết nối xe, VietAuto tắt rồi bật lại gỡ lỗi Wi-Fi một lần và tìm lại cổng ADB, kể cả khi đang kết nối. Các phiên ADB Wi-Fi khác có thể bị ngắt. Cần bật sẵn gỡ lỗi Wi-Fi và xác nhận mạng nếu Android hỏi.", style = MaterialTheme.typography.bodySmall)
+            }
+            Switch(recover, enabled = (state.permission || recover) && !busy && android.os.Build.VERSION.SDK_INT >= 30,
+                onCheckedChange = { recover = it; prefs.recoverWireless = it })
+        }
+        HorizontalDivider()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Tắt gỡ lỗi khi rời xe", style = MaterialTheme.typography.titleMedium)

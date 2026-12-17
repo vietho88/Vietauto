@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AdbBridgeStateTest {
+    @org.junit.Test fun restartOnArrivalOnlyWithConsentAndOutsideManualPairing() {
+        check(shouldRecover(true, AdbPhase.PAIRED, false, false))
+        check(shouldRecover(true, AdbPhase.CONNECTED, false, false))
+        check(shouldRecover(true, AdbPhase.CONNECTING, true, true))
+        check(!shouldRecover(true, AdbPhase.PAIRED, true, false))
+        check(!shouldRecover(true, AdbPhase.PAIRING, true, true))
+        check(!shouldRecover(true, AdbPhase.CONNECTING, false, false))
+        for (phase in AdbPhase.entries) check(!shouldRecover(false, phase, false, false))
+    }
     @org.junit.Test fun staleTransportAfterSwitchingWifi() {
         check(lostTransport(IllegalStateException("connect() must be called first")))
         check(lostTransport(java.net.SocketException("closed")))

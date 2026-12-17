@@ -36,6 +36,7 @@ class AdbPairingService : Service() {
         startForeground(ID, notification())
         val automatic = intent?.getBooleanExtra("automatic", false) == true
         if (automatic && running) return START_NOT_STICKY
+        automaticDiscovery = automatic
         running = true
         if (intent?.action == REPLY) {
             if (deadline == null) {
@@ -141,6 +142,7 @@ class AdbPairingService : Service() {
     override fun onDestroy() {
         runCatching { pairingDiscovery?.stop() }; runCatching { connectDiscovery?.stop() }
         running = false
+        automaticDiscovery = false
         scope.cancel()
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
@@ -155,6 +157,8 @@ class AdbPairingService : Service() {
         private const val CONNECT = "vietauto.adb.CONNECT_DISCOVERY"
         private val mutableMessage = MutableStateFlow("")
         val message = mutableMessage.asStateFlow()
+        @Volatile var automaticDiscovery = false
+            private set
         @Volatile var running = false
             private set
         fun begin(context: Context, connectOnly: Boolean = false, automatic: Boolean = false) {

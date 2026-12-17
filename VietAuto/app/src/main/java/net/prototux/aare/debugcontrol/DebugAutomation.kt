@@ -48,7 +48,12 @@ object DebugAutomation {
         }
         refresh(app)
         scope.launch {
-            ProjectionService.state.map { it.connected }.distinctUntilChanged().collect { connected -> updateConnection(app, connected) }
+            ProjectionService.state.map { it.connected }.distinctUntilChanged().collect { connected ->
+                updateConnection(app, connected)
+                if (connected && DebugPreferences(app).recoverWireless) {
+                    withContext(Dispatchers.IO) { net.prototux.aare.adb.AdbBridge.onCarConnected(app) }
+                }
+            }
         }
     }
 
@@ -71,7 +76,7 @@ object DebugAutomation {
                 write(context, AndroidSettings.Global.DEVELOPMENT_SETTINGS_ENABLED, 1)
                 write(context, AndroidSettings.Global.ADB_ENABLED, 1)
                 write(context, "adb_wifi_enabled", 1)
-                if (!net.prototux.aare.adb.AdbBridge.isConnected(context))
+                if (!prefs.recoverWireless && !net.prototux.aare.adb.AdbBridge.isConnected(context))
                     net.prototux.aare.adb.AdbBridge.resume(context)
             }.exceptionOrNull()?.let { "Chưa khôi phục đủ. Kiểm tra Wi-Fi và kết nối lại ADB ở Trang chủ. ${it.message}" }
             refresh(context)
@@ -121,8 +126,9 @@ object DebugAutomation {
         check(AndroidSettings.Global.putInt(context.contentResolver, key, value)) { "Hệ thống từ chối thay đổi $key" }
     }
 
-    // A user-initiated reset only. Never turn on a previously disabled wireless debugger.
-    suspend fun restartWireless(context: Context) = changes.withLock {
+    // The optional guard runs under the same lock as disconnect and manual changes.
+    suspend fun restartWireless(context: Context, guard: () -> Boolean = { true }) = changes.withLock {
+        check(guard())
         val app = context.applicationContext
         val key = "adb_wifi_enabled"
         check(hasPermission(app))

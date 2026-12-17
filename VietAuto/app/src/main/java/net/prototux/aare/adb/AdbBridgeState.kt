@@ -52,3 +52,6 @@ internal data class CarReconnect(val ticks: Int = 0) {
 internal fun lostTransport(error: Exception): Boolean =
     error is java.io.IOException ||
         (error is IllegalStateException && error.message?.contains("connect() must be called first") == true)
+
+internal fun shouldRecover(optedIn: Boolean, phase: AdbPhase, busy: Boolean, automatic: Boolean): Boolean =
+    optedIn && phase != AdbPhase.PAIRING && (phase != AdbPhase.CONNECTING || automatic) && (!busy || automatic)
