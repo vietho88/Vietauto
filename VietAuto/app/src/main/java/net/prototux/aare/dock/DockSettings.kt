@@ -171,7 +171,7 @@ fun DockSettings(settings: Settings, previewApps: List<WorkspaceApp>? = null) {
         text = { Text(stringResource(R.string.dock_restore_body)) }, confirmButton = { TextButton(onClick = { save(DockConfig()); restore = false }) { Text(stringResource(R.string.dock_restore)) } },
         dismissButton = { TextButton(onClick = { restore = false }) { Text(stringResource(R.string.common_cancel)) } })
     if (addAction) AlertDialog(onDismissRequest = { addAction = false }, title = { Text(stringResource(R.string.dock_add_action)) }, text = {
-        Column { listOf(DockKind.BACK, DockKind.APPS, DockKind.LAYOUT, DockKind.HOME, DockKind.COMMUTE, DockKind.TRIP).forEach { kind ->
+        Column { listOf(DockKind.BACK, DockKind.APPS, DockKind.LAYOUT, DockKind.HOME, DockKind.COMMUTE, DockKind.TRIP, DockKind.AMOLED, DockKind.CLOCK).forEach { kind ->
             TextButton(enabled = config.entries.none { it.kind == kind }, onClick = { append(DockEntry(kind = kind)); addAction = false }, modifier = Modifier.fillMaxWidth()) {
                 Icon(kind.icon, null); Spacer(Modifier.width(12.dp)); Text(stringResource(kind.labelRes))
             }

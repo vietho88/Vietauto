@@ -52,13 +52,19 @@ object PhoneMirror {
     }
 
     /** Stops drawing (the display stays, for the next [attach]). */
-    fun detach() {
+    private fun stopMirroring() {
+        if (!attached) return
         attached = false
+        net.prototux.aare.display.OledShade.mirroringStopped()
+    }
+
+    fun detach() {
+        stopMirroring()
         display?.surface = null
     }
 
     fun release() {
-        attached = false
+        stopMirroring()
         runCatching { display?.release() }
         display = null
         owner = null

@@ -1,6 +1,12 @@
 package net.prototux.aare.display
 
 class ShadePolicyTest {
+    @org.junit.Test fun delayAfterDoubleTapDefaultsToFifteenSeconds() {
+        check(rearmSeconds(15) == 15)
+        check(rearmSeconds(30) == 30)
+        check(rearmSeconds(-1) == 15)
+    }
+
     @org.junit.Test fun onlyShadeAnUnlockedPhoneInAnOptedInNonMirrorSession() {
         for (bits in 0..63) {
             fun flag(mask: Int) = bits and mask != 0

@@ -276,6 +276,10 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
             onAction = { entry ->
                 val slot = focusedSlot.coerceIn(0, config.panes - 1)
                 when (entry.kind) {
+                    DockKind.AMOLED -> net.prototux.aare.display.OledShade.toggleFromDock()?.let {
+                        runtime.notice("AMOLED", it)
+                    }
+                    DockKind.CLOCK -> Unit
                     DockKind.BACK -> runtime.back()
                     DockKind.HOME -> { cancelLaunch(); cancelPreset(); runtime.ui.screen = CarScreen.Dashboard }
                     DockKind.APPS -> openPicker(slot)

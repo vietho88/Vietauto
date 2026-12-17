@@ -13,6 +13,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import net.prototux.aare.display.OledShade
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -182,17 +186,24 @@ private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boo
             .then(if (config.background == DockBackground.TRANSPARENT) Modifier else Modifier.border(1.dp, colors.outlineVariant.copy(alpha = .5f), shape))
             .padding(2.dp)) {
             @Composable fun buttons() { entries.forEach { entry -> key(entry.id) {
-                val label = if (entry.kind == DockKind.LAYOUT && editing) stringResource(R.string.dash_layout_done) else entryLabel(entry, apps)
-                val buttonShape = if (config.rounded) CircleShape else RoundedCornerShape(12.dp)
-                Column(Modifier.size(size).clip(buttonShape)
-                    .semantics { contentDescription = label }
-                    .carClickable(buttonShape) { onAction(entry) }.padding(3.dp),
-                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    val iconSize = config.size.icon.dp * LocalCarControlScale.current.coerceIn(1f, 1.15f)
-                    if (entry.kind == DockKind.LAYOUT && editing) Icon(Icons.Rounded.Check, null, Modifier.size(iconSize), tint = colors.primary)
-                    else DockEntryIcon(entry, apps, iconSize)
-                    if (!config.rounded && config.size != DockSize.SMALL) Text(label,
-                        color = colors.onSurface, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (entry.kind == DockKind.CLOCK) {
+                    DockClock(vertical, size)
+                } else {
+                    val dark = entry.kind == DockKind.AMOLED && OledShade.visible.collectAsState().value
+                    val label = if (dark) "Gỡ màn đen" else if (entry.kind == DockKind.LAYOUT && editing) stringResource(R.string.dash_layout_done) else entryLabel(entry, apps)
+                    val buttonShape = if (config.rounded) CircleShape else RoundedCornerShape(12.dp)
+                    Column(Modifier.size(size).clip(buttonShape)
+                        .background(if (dark) colors.primaryContainer else Color.Transparent)
+                        .semantics { contentDescription = label }
+                        .carClickable(buttonShape) { onAction(entry) }.padding(3.dp),
+                        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                        val iconSize = config.size.icon.dp * LocalCarControlScale.current.coerceIn(1f, 1.15f)
+                        if (dark) Icon(Icons.Rounded.WbSunny, null, Modifier.size(iconSize), tint = colors.onPrimaryContainer)
+                        else if (entry.kind == DockKind.LAYOUT && editing) Icon(Icons.Rounded.Check, null, Modifier.size(iconSize), tint = colors.primary)
+                        else DockEntryIcon(entry, apps, iconSize)
+                        if (!config.rounded && config.size != DockSize.SMALL) Text(label,
+                            color = colors.onSurface, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             } } }
             // Each group scrolls independently; the second group can never steal all touch targets.
@@ -212,5 +223,29 @@ private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boo
         if (config.musicWidget && music != null) music(Modifier.weight(1.3f).fillMaxHeight().padding(horizontal = 6.dp))
         if (start.isNotEmpty() && end.isNotEmpty()) Spacer(Modifier.width(8.dp))
         if (end.isNotEmpty()) group(end, Modifier.weight(1f, fill = false))
+    }
+}
+
+@Composable
+private fun DockClock(vertical: Boolean, size: androidx.compose.ui.unit.Dp) {
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) {
+            value = System.currentTimeMillis()
+            delay(60_000L - value % 60_000L)
+        }
+    }
+    val time = remember(now) { java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date(now)) }
+    val date = remember(now, vertical) {
+        java.text.SimpleDateFormat(if (vertical) "dd/MM" else "EEE · dd/MM", java.util.Locale("vi", "VN"))
+            .format(java.util.Date(now))
+    }
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.width(if (vertical) size else 94.dp).height(if (vertical) 62.dp else size)
+        .clip(RoundedCornerShape(16.dp)).background(colors.primary.copy(alpha = .10f)),
+        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(time, fontWeight = FontWeight.Bold, fontSize = if (vertical) 14.sp else 18.sp,
+            lineHeight = 20.sp, color = colors.onSurface, maxLines = 1)
+        Text(date, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp,
+            color = colors.primary, maxLines = 1)
     }
 }

@@ -39,6 +39,8 @@ internal val DockKind.labelRes get() = when (this) {
     DockKind.LAYOUT -> R.string.dock_layout; DockKind.HOME -> R.string.dock_home
     DockKind.COMMUTE -> R.string.workspace_preset_commute; DockKind.TRIP -> R.string.workspace_preset_trip
     DockKind.APP -> R.string.dock_add_app; DockKind.PRESET -> R.string.dock_combo_title
+    DockKind.AMOLED -> R.string.dock_amoled
+    DockKind.CLOCK -> R.string.dock_clock
     DockKind.DIVIDER -> R.string.dock_divider
 }
 internal val DockKind.icon: ImageVector get() = when (this) {
@@ -49,6 +51,8 @@ internal val DockKind.icon: ImageVector get() = when (this) {
     DockKind.COMMUTE -> Icons.Rounded.DirectionsCar
     DockKind.TRIP -> Icons.Rounded.Route
     DockKind.PRESET -> Icons.Rounded.ViewQuilt
+    DockKind.AMOLED -> Icons.Rounded.NightsStay
+    DockKind.CLOCK -> Icons.Rounded.Schedule
     DockKind.DIVIDER -> Icons.Rounded.DragHandle
 }
 internal fun layoutLabel(layout: String) = when (layout) {

@@ -12,7 +12,7 @@ enum class DockPosition { BOTTOM, TOP, LEFT, RIGHT;
 enum class DockSize(val extent: Int, val icon: Int) { SMALL(48, 24), MEDIUM(52, 26), LARGE(58, 30), EXTRA_LARGE(64, 32) }
 enum class DockBackground { SOLID, GLASS, TRANSPARENT }
 enum class DockMode { PINNED, AUTO_HIDE, FLOATING }
-enum class DockKind { BACK, APPS, LAYOUT, HOME, COMMUTE, TRIP, APP, PRESET, DIVIDER }
+enum class DockKind { BACK, APPS, LAYOUT, HOME, COMMUTE, TRIP, APP, PRESET, DIVIDER, AMOLED, CLOCK }
 
 data class DockEntry(
     val id: String = UUID.randomUUID().toString(),
@@ -89,7 +89,7 @@ data class DockConfig(
     fun remove(id: String) = copy(entries = entries.filterNot { it.id == id && it.kind != DockKind.DIVIDER }).normalized()
 
     fun toJson(): String = normalized().let { c -> JSONObject()
-        .put("enabled", c.enabled).put("position", c.position.name).put("size", c.size.name)
+        .put("utilitiesVersion", 1).put("enabled", c.enabled).put("position", c.position.name).put("size", c.size.name)
         .put("background", c.background.name).put("rounded", c.rounded).put("centered", c.centered).put("musicWidget", c.musicWidget)
         .put("mode", c.mode.name).put("x", c.floatX.toDouble()).put("y", c.floatY.toDouble())
         .put("entries", JSONArray().also { array -> c.entries.forEach { e -> array.put(JSONObject()
@@ -101,7 +101,8 @@ data class DockConfig(
         const val HIDE_AFTER_MS = 5_000L
         fun validPackage(pkg: String?) = pkg != null && pkg.length <= 250 && pkg.matches(Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+"))
         fun defaults() = listOf(DockEntry("back", DockKind.BACK), DockEntry("apps", DockKind.APPS),
-            DockEntry("layout", DockKind.LAYOUT), DockEntry("divider", DockKind.DIVIDER), DockEntry("commute", DockKind.COMMUTE), DockEntry("trip", DockKind.TRIP), DockEntry("home", DockKind.HOME))
+            DockEntry("layout", DockKind.LAYOUT), DockEntry("divider", DockKind.DIVIDER),
+            DockEntry("amoled", DockKind.AMOLED), DockEntry("clock", DockKind.CLOCK), DockEntry("commute", DockKind.COMMUTE), DockEntry("trip", DockKind.TRIP), DockEntry("home", DockKind.HOME))
         fun parse(json: String?): DockConfig = runCatching {
             if (json == null || json.length > 96 * 1024) return DockConfig()
             val o = JSONObject(json)
@@ -112,10 +113,19 @@ data class DockConfig(
                 DockEntry(e.optString("id"), kind, e.optString("pkg").takeIf { it.isNotEmpty() }, e.optString("title"),
                     e.optJSONObject("workspace")?.let { WorkspaceConfig.parse(it.toString()) })
             }
+            // Upgrade existing docks once without displacing a shortcut or undoing later removals.
+            val upgraded = entries.toMutableList()
+            if (!o.has("utilitiesVersion")) {
+                var index = upgraded.indexOfFirst { it.kind == DockKind.DIVIDER } + 1
+                for (entry in defaults().filter { it.kind == DockKind.AMOLED || it.kind == DockKind.CLOCK }) {
+                    if (upgraded.count { it.kind != DockKind.DIVIDER } >= 32) break
+                    if (upgraded.none { it.kind == entry.kind || it.id == entry.id }) upgraded.add(index++, entry)
+                }
+            }
             DockConfig(o.optBoolean("enabled", true), pick(o, "position", DockPosition.BOTTOM),
                 pick(o, "size", DockSize.MEDIUM), pick(o, "background", DockBackground.SOLID),
                 o.optBoolean("rounded", true), o.optBoolean("centered"), pick(o, "mode", DockMode.PINNED),
-                o.optDouble("x", .95).toFloat(), o.optDouble("y", .7).toFloat(), entries, o.optBoolean("musicWidget", false)).normalized()
+                o.optDouble("x", .95).toFloat(), o.optDouble("y", .7).toFloat(), upgraded, o.optBoolean("musicWidget", false)).normalized()
         }.getOrDefault(DockConfig())
         private inline fun <reified T : Enum<T>> pick(o: JSONObject, key: String, default: T): T =
             enumValues<T>().firstOrNull { it.name == o.optString(key) } ?: default

@@ -7,6 +7,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DockConfigTest {
+    @Test fun oldDockGetsBothUtilitiesOnceAndCanRemoveOrMoveThem() {
+        val old = DockConfig(entries = DockConfig.defaults().filterNot { it.kind in listOf(DockKind.CLOCK, DockKind.AMOLED) })
+        val json = JSONObject(old.toJson()).apply { remove("utilitiesVersion") }
+        val upgraded = DockConfig.parse(json.toString())
+        assertEquals(DockConfig(), upgraded)
+        val changed = upgraded.remove("amoled").crossDivider("clock")
+        assertEquals(changed, DockConfig.parse(changed.toJson()))
+    }
+
     private val pair = WorkspaceConfig(packages = listOf("com.google.android.apps.maps", "com.google.android.youtube", null, null))
 
     @Test fun everyStyleAndBothGroupsSurviveRestart() {
