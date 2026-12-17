@@ -491,7 +491,7 @@ class Settings(context: Context) {
                 putBoolean("defaults_settled", true)
             }
         }
-        // Owner-requested passenger configuration for this VF6 build. Applied once on upgrade;
+        // Owner-requested passenger configuration for this build. Applied once on upgrade;
         // subsequent changes to the passenger switch must remain the user's choice.
         if (!prefs.getBoolean("vf6_passenger_profile_v3", false)) {
             prefs.edit {

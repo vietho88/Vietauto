@@ -1225,7 +1225,7 @@ class CarRuntime(
 
     fun registerScreenBack(appId: String, handler: () -> Boolean) { screenBacks[appId] = handler }
 
-    /** Back goes to the last touched app in the VF6 workspace. */
+    /** Back goes to the last touched app in the workspace. */
     fun dispatchWorkspaceBack(pkg: String): Boolean = screenBacks["workspace:$pkg"]?.invoke() == true
 
     fun unregisterScreenBack(appId: String, handler: () -> Boolean) {

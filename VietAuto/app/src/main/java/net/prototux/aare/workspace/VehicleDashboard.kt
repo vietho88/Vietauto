@@ -53,7 +53,7 @@ fun VehicleDashboard(runtime: CarRuntime, modifier: Modifier) {
                 drawCircle(accent, h * .06f, Offset(w * x, h * .73f), style = Stroke(2.dp.toPx()))
             }
         }
-        Text("VINFAST VF6", style = MaterialTheme.typography.titleMedium)
+        Text("VietAuto", style = MaterialTheme.typography.titleMedium)
         Text(if (speed == null) "Chưa có dữ liệu tốc độ" else if (sensor != null) "Tốc độ từ xe" else "Tốc độ GPS",
             style = MaterialTheme.typography.labelSmall)
     }

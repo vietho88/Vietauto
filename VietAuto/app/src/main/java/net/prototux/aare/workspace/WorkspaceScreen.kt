@@ -303,14 +303,14 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 else { path, weights ->
                     if (!runtime.ui.drivingRestricted) save(config.resize(path, weights))
                 }
-            WorkspaceGeometry(shownConfig.tree(), paneArea.padding(6.dp), gap = 12.dp,
+            WorkspaceGeometry(shownConfig.tree(), paneArea, gap = 0.dp,
                 onResize = resize, paneKeys = preview?.paneKeys(paneKeys) ?: paneKeys) { slot, mod ->
                 val pkg = shownConfig.packages[slot]
                 val touchedPackage by rememberUpdatedState(pkg)
                 val request = staging?.takeIf { it.slot == slot }
-                Box(mod.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+                Box(mod.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, if (focusedSlot == slot) MaterialTheme.colorScheme.primary.copy(alpha = .35f)
-                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .3f), RoundedCornerShape(18.dp))
+                        else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .3f), RoundedCornerShape(10.dp))
                     .onTouched { focusedSlot = slot; focusedPackage = touchedPackage }) {
                     // Keep one call site and key for the candidate before and after promotion.
                     // Only the outgoing pane is disposed, and only after a successful launch.

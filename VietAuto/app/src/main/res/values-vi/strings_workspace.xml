@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="workspace_title">VF6 · Chia màn hình</string>
+    <string name="workspace_title">Chia màn hình</string>
     <string name="workspace_drag_divider">Kéo để chỉnh kích thước ô %1$d và %2$d</string>
     <string name="workspace_resize_hint">Kéo thanh giữa các ô để đổi kích thước. Chạm ô để chọn ứng dụng.</string>
     <string name="workspace_reset_sizes">Đặt lại khung</string>
@@ -9,10 +9,10 @@
     <string name="workspace_search_apps">Tìm ứng dụng trên điện thoại</string>
     <string name="workspace_apps_loading">Đang đọc ứng dụng…</string>
     <string name="workspace_apps_error">Chưa đọc được danh sách ứng dụng. Đóng rồi mở lại để thử lại.</string>
-    <string name="workspace_dashboard">VF6 · Đồng hồ &amp; tốc độ</string>
+    <string name="workspace_dashboard">Đồng hồ &amp; tốc độ</string>
     <string name="workspace_quick_setup">Màn hình xe &amp; ứng dụng</string>
     <string name="workspace_quick_hint">Chọn bố cục 1–4 ô và ứng dụng trong điện thoại</string>
-    <string name="workspace_setup_hint">Bật các ứng dụng bên dưới, sau đó chọn ứng dụng cho từng ô. Bố cục được lưu tự động. Trên xe, mở VF6 · Chia màn hình.</string>
+    <string name="workspace_setup_hint">Bật các ứng dụng bên dưới, sau đó chọn ứng dụng cho từng ô. Bố cục được lưu tự động. Trên xe, mở Chia màn hình.</string>
     <string name="workspace_count">%1$d ô</string>
     <string name="workspace_choose_app">Chọn ứng dụng điện thoại</string>
     <string name="workspace_empty">Chưa chọn ứng dụng</string>

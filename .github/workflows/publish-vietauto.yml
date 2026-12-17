@@ -64,18 +64,18 @@ jobs:
           AARE_KEY_PASSWORD: ${{ secrets.VIETAUTO_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease "-PversionName=$VERSION_NAME-vf6" "-PversionCode=$VERSION_CODE"
+          ./gradlew --no-daemon :app:testDebugUnitTest :app:assembleRelease "-PversionName=$VERSION_NAME" "-PversionCode=$VERSION_CODE"
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p release-artifacts
-          cp VietAuto/app/build/outputs/apk/release/app-release.apk "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk"
+          cp VietAuto/app/build/outputs/apk/release/app-release.apk "release-artifacts/VietAuto-$VERSION_NAME.apk"
           printf '%s\n' "$RELEASE_NOTES" > release-artifacts/notes.md
-          python3 scripts/make_update_manifest.py "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk" "$VERSION_NAME" release-artifacts/notes.md update.json
+          python3 scripts/make_update_manifest.py "release-artifacts/VietAuto-$VERSION_NAME.apk" "$VERSION_NAME" release-artifacts/notes.md update.json
           cp update.json release-artifacts/update.json
-          sha256sum "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk" > release-artifacts/SHA256SUMS.txt
-          gh release create "v$VERSION_NAME" "release-artifacts/VietAuto-VF6-$VERSION_NAME.apk" release-artifacts/update.json release-artifacts/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --title "VietAuto VF6 $VERSION_NAME" --notes-file release-artifacts/notes.md --latest
+          sha256sum "release-artifacts/VietAuto-$VERSION_NAME.apk" > release-artifacts/SHA256SUMS.txt
+          gh release create "v$VERSION_NAME" "release-artifacts/VietAuto-$VERSION_NAME.apk" release-artifacts/update.json release-artifacts/SHA256SUMS.txt --repo "$GITHUB_REPOSITORY" --title "VietAuto $VERSION_NAME" --notes-file release-artifacts/notes.md --latest
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add update.json

@@ -12,7 +12,7 @@ parser.add_argument("notes", type=Path)
 parser.add_argument("output", type=Path)
 args = parser.parse_args()
 assert re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.version), "Invalid version"
-assert args.apk.name == f"VietAuto-VF6-{args.version}.apk", "Unexpected asset name"
+assert args.apk.name == f"VietAuto-{args.version}.apk", "Unexpected asset name"
 data = args.apk.read_bytes()
 assert 0 < len(data) <= 250 * 1024 * 1024, "Invalid APK size"
 base = "https://github.com/vietho88/Vietauto/releases"

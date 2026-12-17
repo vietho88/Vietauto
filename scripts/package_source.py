@@ -4,8 +4,8 @@ from zipfile import ZipFile, ZIP_DEFLATED
 import re
 
 root = Path(__file__).resolve().parent.parent
-version = re.search(r'versionName = "([0-9.]+)-vf6"', (root / "VietAuto/app/build.gradle.kts").read_text()).group(1)
-destination = root / "dist" / f"VietAuto-VF6-{version}-source.zip"
+version = re.search(r'versionName = "([0-9.]+)(?:-vf6)?"', (root / "VietAuto/app/build.gradle.kts").read_text()).group(1)
+destination = root / "dist" / f"VietAuto-{version}-source.zip"
 destination.parent.mkdir(exist_ok=True)
 excluded = {"build", ".gradle", ".git", ".idea", ".kotlin", ".cxx", ".externalNativeBuild", "__pycache__"}
 files = [p for p in (root / "VietAuto").rglob("*")

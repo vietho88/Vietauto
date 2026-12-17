@@ -709,10 +709,15 @@ private fun StatusCard(state: ProjectionService.State, onSetup: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1A2B62)),
         ) { Text(stringResource(R.string.phone_setup_car)) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(stringResource(R.string.setup_preview_car_screen), Icons.Rounded.Tv) {
-                ctx.startActivity(Intent(ctx, CarPreviewActivity::class.java))
+            if (state.connected) {
+                Pill(stringResource(R.string.setup_disconnect), null) { ProjectionService.disconnect(ctx) }
+            } else {
+                Pill("Kết nối xe", null) {
+                    ProjectionService.probeUsb(ctx)
+                    ProjectionService.probeWireless(ctx)
+                    android.widget.Toast.makeText(ctx, "Đang tìm xe qua USB hoặc Bluetooth nếu đã bật kết nối không dây", android.widget.Toast.LENGTH_SHORT).show()
+                }
             }
-            if (state.connected) Pill(stringResource(R.string.setup_disconnect), null) { ProjectionService.disconnect(ctx) }
         }
     }
 }

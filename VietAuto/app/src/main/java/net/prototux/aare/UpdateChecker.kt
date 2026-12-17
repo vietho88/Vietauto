@@ -86,7 +86,7 @@ object UpdateChecker {
         connection.connectTimeout = 10_000
         connection.readTimeout = 10_000
         connection.setRequestProperty("Accept", "application/json")
-        connection.setRequestProperty("User-Agent", "VietAuto-VF6/${BuildConfig.VERSION_NAME}")
+        connection.setRequestProperty("User-Agent", "VietAuto/${BuildConfig.VERSION_NAME}")
         try {
             require(connection.responseCode == HttpURLConnection.HTTP_OK) { "Máy chủ cập nhật chưa sẵn sàng" }
             val bytes = connection.inputStream.use { input ->

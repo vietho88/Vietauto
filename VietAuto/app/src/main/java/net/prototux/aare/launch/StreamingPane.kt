@@ -13,7 +13,7 @@ import java.util.concurrent.Executor
 /** One shell-owned virtual device per active pane. Never borrow another app's association. */
 @RequiresApi(34)
 internal object StreamingPane {
-    private const val NAME = "VietAuto VF6"
+    private const val NAME = "VietAuto"
     private const val PROFILE = "android.app.role.COMPANION_DEVICE_APP_STREAMING"
     private val direct = Executor { it.run() }
 

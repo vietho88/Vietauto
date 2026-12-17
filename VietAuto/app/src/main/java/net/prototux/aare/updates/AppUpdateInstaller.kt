@@ -73,7 +73,7 @@ object AppUpdateInstaller {
             c.instanceFollowRedirects = false
             c.connectTimeout = 15_000
             c.readTimeout = 30_000
-            c.setRequestProperty("User-Agent", "VietAuto-VF6")
+            c.setRequestProperty("User-Agent", "VietAuto")
             val code = c.responseCode
             if (code == 200) return c
             val location = c.getHeaderField("Location")
