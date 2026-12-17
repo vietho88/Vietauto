@@ -51,6 +51,7 @@ fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage
     fun save(next: WorkspaceConfig) { config = next.normalized(); settings.workspace = config }
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.workspace_title), style = MaterialTheme.typography.titleMedium)
+        Text("Khi xe đỗ, kéo tay nắm trên đầu ô sang ô khác để đổi chỗ. Chạm đúp tay nắm để phóng to hoặc thu lại. Chạm đúp đường chia để chia đều hai bên. Lưu bố cục có tên trong Dock → Thêm tổ hợp.", style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.workspace_setup_hint), style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             (1..4).forEach { count ->

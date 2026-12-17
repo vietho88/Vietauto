@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,6 +68,7 @@ internal fun DockHost(
     val action by rememberUpdatedState(onAction)
     val savePosition by rememberUpdatedState(onPosition)
     val scale = LocalCarControlScale.current.coerceIn(1f, 1.15f)
+    var shade by remember(c.enabled, c.entries.any { it.kind == DockKind.CLOCK }) { mutableFloatStateOf(0f) }
     val thickness = (c.size.extent + 8).dp * scale
     val density = LocalDensity.current
     LaunchedEffect(c.mode, c.enabled, c.position, c.size, c.background, c.rounded, c.centered, c.entries) {
@@ -89,6 +91,7 @@ internal fun DockHost(
             end = if (c.position == DockPosition.RIGHT) reserve else 0.dp,
             top = if (c.position == DockPosition.TOP) reserve else 0.dp,
             bottom = if (c.position == DockPosition.BOTTOM) reserve else 0.dp))
+        if (shade > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = shade)))
         if (c.enabled) {
             if (c.mode == DockMode.FLOATING && expanded && !holdOpen) {
                 val close = stringResource(R.string.dock_close)
@@ -121,7 +124,11 @@ internal fun DockHost(
                         } } finally { touching = false }
                     }, music = music, onAction = { entry ->
                         activity++
-                        action(entry)
+                        if (entry.kind == DockKind.CLOCK) shade = when (shade) {
+                            0f -> .18f
+                            .18f -> .36f
+                            else -> 0f
+                        } else action(entry)
                         if (c.mode == DockMode.FLOATING) expanded = false
                     })
             }
@@ -182,12 +189,15 @@ private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boo
             DockBackground.GLASS -> colors.surfaceContainerHigh.copy(alpha = .76f)
             DockBackground.TRANSPARENT -> Color.Transparent
         }
-        Box(mod.clip(shape).background(background)
+        val sheen = if (config.background == DockBackground.GLASS) Modifier.background(
+            Brush.linearGradient(listOf(colors.primary.copy(alpha = .16f), Color.Transparent,
+                colors.tertiary.copy(alpha = .10f)))) else Modifier
+        Box(mod.clip(shape).background(background).then(sheen)
             .then(if (config.background == DockBackground.TRANSPARENT) Modifier else Modifier.border(1.dp, colors.outlineVariant.copy(alpha = .5f), shape))
             .padding(2.dp)) {
             @Composable fun buttons() { entries.forEach { entry -> key(entry.id) {
                 if (entry.kind == DockKind.CLOCK) {
-                    DockClock(vertical, size)
+                    DockClock(vertical, size) { onAction(entry) }
                 } else {
                     val dark = entry.kind == DockKind.AMOLED && OledShade.visible.collectAsState().value
                     val label = if (dark) "Gỡ màn đen" else if (entry.kind == DockKind.LAYOUT && editing) stringResource(R.string.dash_layout_done) else entryLabel(entry, apps)
@@ -227,7 +237,22 @@ private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boo
 }
 
 @Composable
-private fun DockClock(vertical: Boolean, size: androidx.compose.ui.unit.Dp) {
+private fun DockClock(vertical: Boolean, size: androidx.compose.ui.unit.Dp, onTap: () -> Unit) {
+    val context = LocalContext.current
+    val battery by produceState("", context) {
+        while (true) {
+            val info = runCatching { context.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) }.getOrNull()
+            val level = info?.getIntExtra("level", -1) ?: -1
+            val scale = info?.getIntExtra("scale", 100) ?: 100
+            val temp = info?.getIntExtra("temperature", Int.MIN_VALUE) ?: Int.MIN_VALUE
+            value = if (scale > 0 && level in 0..scale) {
+                val charging = if (info?.getIntExtra("plugged", 0) != 0) "ϟ" else ""
+                val heat = if (temp in -500..1000) " · ${(temp / 10f).roundToInt()}°C" else ""
+                "$charging${level * 100 / scale}%$heat"
+            } else ""
+            delay(30000)
+        }
+    }
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
             value = System.currentTimeMillis()
@@ -240,12 +265,25 @@ private fun DockClock(vertical: Boolean, size: androidx.compose.ui.unit.Dp) {
             .format(java.util.Date(now))
     }
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.width(if (vertical) size else 94.dp).height(if (vertical) 62.dp else size)
-        .clip(RoundedCornerShape(16.dp)).background(colors.primary.copy(alpha = .10f)),
-        verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+    val shape = RoundedCornerShape(16.dp)
+    Row(Modifier.width(if (vertical) size else 132.dp).height(if (vertical) 82.dp else size)
+        .clip(shape).background(Brush.linearGradient(listOf(colors.primary.copy(alpha = .19f), colors.tertiary.copy(alpha = .07f))))
+        .semantics { contentDescription = "Điều chỉnh độ sáng vùng ứng dụng" }
+        .carClickable(shape, onClick = onTap),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+    Column(verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(time, fontWeight = FontWeight.Bold, fontSize = if (vertical) 14.sp else 18.sp,
             lineHeight = 20.sp, color = colors.onSurface, maxLines = 1)
         Text(date, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp,
             color = colors.primary, maxLines = 1)
+        if (vertical) Text(battery.substringBefore(" ·"), fontSize = 11.sp, color = colors.onSurface, maxLines = 1)
+    }
+    if (!vertical && battery.isNotEmpty()) {
+        Spacer(Modifier.width(6.dp))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(battery.substringBefore(" ·"), fontSize = 13.sp, lineHeight = 16.sp, color = colors.onSurface, fontWeight = FontWeight.Bold)
+            Text(battery.substringAfter(" · ", ""), fontSize = 11.sp, lineHeight = 14.sp, color = colors.onSurfaceVariant)
+        }
+    }
     }
 }

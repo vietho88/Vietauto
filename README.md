@@ -1,5 +1,7 @@
 # VietAuto
 
+**[Tải VietAuto 0.8.1](https://github.com/vietho88/Vietauto/releases/download/v0.8.1/VietAuto-0.8.1.apk)** · [Smart Layout và Dock mới](docs/DISPLAY-0.8.1.md)
+
 **[Tải VietAuto 0.8.0](https://github.com/vietho88/Vietauto/releases/download/v0.8.0/VietAuto-0.8.0.apk)** · [Hướng dẫn Smart Connect và khôi phục ô](docs/DISPLAY-0.8.0.md)
 
 Trên điện thoại, ngắt phiên chiếu rồi mở **Cài đặt → Cập nhật VietAuto → Kiểm tra cập nhật**. Chọn tải và xác nhận cài đặt để giữ cấu hình. Không cần gỡ ứng dụng trước.

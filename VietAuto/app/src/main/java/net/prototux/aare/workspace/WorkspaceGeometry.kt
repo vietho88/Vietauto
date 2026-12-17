@@ -2,6 +2,8 @@ package net.prototux.aare.workspace
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -40,11 +42,12 @@ fun WorkspaceGeometry(
     onResize: ((String, List<Float>) -> Unit)? = null,
     path: String = "root",
     paneKeys: List<String?> = emptyList(),
+    zoom: Int? = null,
     pane: @Composable (Int, Modifier) -> Unit,
 ) {
     when (node) {
         is WorkspaceNode.Pane -> pane(node.slot, modifier)
-        is WorkspaceNode.Group -> BoxWithConstraints(modifier) {
+        is WorkspaceNode.Group -> BoxWithConstraints(modifier.clipToBounds()) {
             val interactive = onResize != null
             val spacing = workspaceSpacing(gap, interactive)
             val length = if (node.horizontal) maxWidth else maxHeight
@@ -54,22 +57,24 @@ fun WorkspaceGeometry(
             val minimum = ((if (node.horizontal) 140.dp else 96.dp) / usable).coerceAtMost(0.6f / node.children.size)
             val weights = node.weights.map { it / node.weights.sum() }
             val child: @Composable (Int, Modifier) -> Unit = { index, mod ->
-                WorkspaceGeometry(node.children[index], mod, gap, onResize, "$path.$index", paneKeys, pane)
+                WorkspaceGeometry(node.children[index], mod, gap, onResize, "$path.$index", paneKeys, zoom, pane)
             }
-            if (node.horizontal) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(spacing)) {
-                node.children.forEachIndexed { index, nodeChild ->
-                    key(workspaceChildKey(nodeChild, index, paneKeys)) {
-                        child(index, Modifier.weight(weights[index]).fillMaxHeight())
-                    }
-                }
-            } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(spacing)) {
-                node.children.forEachIndexed { index, nodeChild ->
-                    key(workspaceChildKey(nodeChild, index, paneKeys)) {
-                        child(index, Modifier.weight(weights[index]).fillMaxWidth())
-                    }
+            // Retain every composition during zoom. Place the other surfaces outside
+            // the clipped group, keeping their normal sizes and helper connections.
+            val full = node.children.indexOfFirst { it.includes(zoom) }
+            node.children.forEachIndexed { index, nodeChild ->
+                val before = weights.take(index).sum()
+                val start = usable * before + spacing * index
+                val end = if (index == node.children.lastIndex) length else usable * (before + weights[index]) + spacing * index
+                val extent = with(density) { (end.roundToPx() - start.roundToPx()).coerceAtLeast(0).toDp() }
+                val offset = if (full < 0) start else if (index == full) 0.dp else length
+                val span = if (index == full) length else extent
+                key(workspaceChildKey(nodeChild, index, paneKeys)) {
+                    child(index, if (node.horizontal) Modifier.offset(x = offset).width(span).fillMaxHeight()
+                        else Modifier.offset(y = offset).height(span).fillMaxWidth())
                 }
             }
-            if (interactive) repeat(node.children.lastIndex) { boundary ->
+            if (interactive && zoom == null) repeat(node.children.lastIndex) { boundary ->
                 var drag by remember(path, weights, boundary) { mutableStateOf<Float?>(null) }
                 val latestResize by rememberUpdatedState(onResize)
                 val preview = drag?.let { resizeWorkspaceWeights(weights, boundary, it, minimum) } ?: weights
@@ -82,7 +87,12 @@ fun WorkspaceGeometry(
                     .then(if (node.horizontal) Modifier.width(target).fillMaxHeight() else Modifier.height(target).fillMaxWidth())
                     .semantics { contentDescription = description }
                     .carAdjustable(RoundedCornerShape(8.dp), vertical = !node.horizontal) { step ->
-                        latestResize?.invoke(path, resizeWorkspaceWeights(weights, boundary, step * 0.05f, minimum))
+                        latestResize.invoke(path, resizeWorkspaceWeights(weights, boundary, step * 0.05f, minimum))
+                    }
+                    .pointerInput(path, weights, boundary) {
+                        detectTapGestures(onDoubleTap = {
+                            latestResize.invoke(path, equalPair(weights, boundary))
+                        })
                     }
                     .pointerInput(path, node.horizontal, weights, boundary, usablePx) {
                         detectDragGestures(
@@ -94,7 +104,7 @@ fun WorkspaceGeometry(
                             // App surfaces resize once when released, avoiding repeated display
                             // recreation while the handle follows the finger.
                             onDragEnd = {
-                                drag?.let { latestResize?.invoke(path, resizeWorkspaceWeights(weights, boundary, it, minimum)) }
+                                drag?.let { latestResize.invoke(path, resizeWorkspaceWeights(weights, boundary, it, minimum)) }
                                 drag = null
                             },
                             onDragCancel = { drag = null },

@@ -1,6 +1,15 @@
 package net.prototux.aare.workspace
 
 import android.content.SharedPreferences
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -75,6 +84,13 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     // The roster may have been queried while the helper was down.
     LaunchedEffect(ready) { if (ready) runtime.refreshApps() }
     val canEdit = ready && !restricted
+    var zoom by remember { mutableStateOf<Int?>(null) }
+    var target by remember { mutableStateOf<Int?>(null) }
+    val bounds = remember { mutableMapOf<Int, Rect>() }
+    LaunchedEffect(config, canEdit, choosing, pending, presetChange, layoutPicker) {
+        zoom = null
+        target = null
+    }
     val pickerSlot = choosing?.takeIf { canEdit && it in 0 until config.panes }
     var catalogGeneration by remember { mutableIntStateOf(0) }
     val catalog by produceState<Result<List<WorkspaceApp>>?>(null, ready, catalogGeneration) {
@@ -134,6 +150,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 pending != null -> { cancelLaunch(); true }
                 layoutPicker -> { layoutPicker = false; true }
                 editing -> { editing = false; true }
+                zoom != null -> { zoom = null; true }
                 else -> focusedPackage?.let { runtime.dispatchWorkspaceBack(it) } ?: false
             }
         }
@@ -274,13 +291,13 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     Box(modifier.background(MaterialTheme.colorScheme.background)) {
         val dockApps = catalog?.getOrNull() ?: apps.values.map { WorkspaceApp(it.packageName, it.label, it.icon) }
         DockHost(dock, dockApps, Modifier.fillMaxSize(), holdOpen = editing || layoutPicker || pickerSlot != null, layoutEditing = editing,
-            music = { mod -> DockMusicWidget(mod, dock.position.vertical) {
-                val pkg = "com.google.android.apps.youtube.music"
+            music = { mod -> DockMusicWidget(mod, dock.position.vertical) { pkg ->
                 if (dockApps.any { it.pkg == pkg }) selectPackage(focusedSlot, pkg)
-                else runtime.notice("YouTube Music", "Hãy cài YouTube Music trên điện thoại và cho phép truy cập thông báo trong VietAuto.")
+                else runtime.notice("Thẻ nhạc", "Hãy mở YouTube Music hoặc Spotify trên điện thoại và cho phép VietAuto truy cập thông báo.")
             } },
             onPosition = { x, y -> settings.dock = settings.dock.copy(floatX = x, floatY = y) },
             onAction = { entry ->
+                if (entry.kind !in listOf(DockKind.AMOLED, DockKind.CLOCK, DockKind.BACK)) zoom = null
                 val slot = focusedSlot.coerceIn(0, config.panes - 1)
                 when (entry.kind) {
                     DockKind.AMOLED -> net.prototux.aare.display.OledShade.toggleFromDock()?.let {
@@ -310,15 +327,17 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 else { path, weights ->
                     if (!runtime.ui.drivingRestricted) save(config.resize(path, weights))
                 }
-            WorkspaceGeometry(shownConfig.tree(), paneArea, gap = 0.dp,
+            WorkspaceGeometry(shownConfig.tree(), paneArea, gap = 0.dp, zoom = zoom,
                 onResize = resize, paneKeys = preview?.paneKeys(paneKeys) ?: paneKeys) { slot, mod ->
                 val pkg = shownConfig.packages[slot]
                 val touchedPackage by rememberUpdatedState(pkg)
                 val request = staging?.takeIf { it.slot == slot }
-                Box(mod.clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+                val liveSlot by rememberUpdatedState(slot)
+                Box(mod.onGloballyPositioned { bounds[liveSlot] = it.boundsInRoot() }
+                    .clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
                     .border(1.dp, if (focusedSlot == slot) MaterialTheme.colorScheme.primary.copy(alpha = .35f)
                         else MaterialTheme.colorScheme.outlineVariant.copy(alpha = .3f), RoundedCornerShape(10.dp))
-                    .onTouched { focusedSlot = slot; focusedPackage = touchedPackage }) {
+                    .onTouched { focusedSlot = liveSlot; focusedPackage = touchedPackage }) {
                     // Keep one call site and key for the candidate before and after promotion.
                     // Only the outgoing pane is disposed, and only after a successful launch.
                     val layers = request?.layers(slot) ?: listOf(pkg)
@@ -413,6 +432,52 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                     // The overlay consumes only the corner button, not a full-width banner.
                     // The dock stays available and uses the exact same picker entry point.
                     if (canEdit && preview == null && !editing && pickerSlot == null && request == null) {
+                        if (target == slot) Box(Modifier.fillMaxSize()
+                            .background(MaterialTheme.colorScheme.primary.copy(alpha = .18f))
+                            .border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)))
+                        if (config.panes > 1 && pending == null && presetChange == null) {
+                            Box(Modifier.align(Alignment.TopCenter).size(72.dp, 36.dp)
+                                .semantics { contentDescription = "Chạm đúp để phóng to hoặc thu lại, kéo để đổi ô" }
+                                .pointerInput(slot, config) {
+                                    detectTapGestures(onDoubleTap = {
+                                        if (!runtime.ui.drivingRestricted) {
+                                            focusedSlot = slot
+                                            focusedPackage = config.packages[slot]
+                                            zoom = if (zoom == slot) null else slot
+                                        }
+                                    })
+                                }
+                                .pointerInput(slot, config, zoom) {
+                                    if (zoom != null) return@pointerInput
+                                    var point = Offset.Zero
+                                    detectDragGestures(
+                                        onDragStart = { down ->
+                                            point = (bounds[slot]?.topCenter ?: Offset.Zero) + down - Offset(size.width / 2f, 0f)
+                                        },
+                                        onDragCancel = { target = null },
+                                        onDragEnd = {
+                                            val to = target
+                                            target = null
+                                            if (to != null && to != slot && allowedNow() && settings.workspace == config) {
+                                                paneKeys = paneKeys.exchange(slot, to)
+                                                focusedPackage = config.packages[slot]
+                                                focusedSlot = to
+                                                save(config.copy(packages = config.packages.exchange(slot, to)))
+                                            }
+                                        }
+                                    ) { change, delta ->
+                                        change.consume()
+                                        point += delta
+                                        target = (0 until config.panes).firstOrNull { bounds[it]?.contains(point) == true }
+                                    }
+                                }, contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(48.dp, 12.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+                                    contentAlignment = Alignment.Center) {
+                                    Box(Modifier.size(30.dp, 4.dp).background(if (zoom == slot) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+                                }
+                            }
+                        }
                         WorkspacePaneMenu(slot, Modifier.align(Alignment.TopEnd).padding(4.dp)) {
                             openPicker(slot)
                         }

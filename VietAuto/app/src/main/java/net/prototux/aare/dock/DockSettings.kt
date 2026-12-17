@@ -71,7 +71,7 @@ fun DockSettings(settings: Settings, previewApps: List<WorkspaceApp>? = null) {
             }
             Box(Modifier.fillMaxWidth().height(222.dp).clip(RoundedCornerShape(20.dp))
                 .background(Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .6f), MaterialTheme.colorScheme.background)))) {
-                DockHost(config, apps, Modifier.fillMaxSize(), onPosition = { x, y -> save(latest.copy(floatX = x, floatY = y)) }, onAction = {}) { mod ->
+                DockHost(config, apps, Modifier.fillMaxSize(), onPosition = { x, y -> save(latest.copy(floatX = x, floatY = y)) }, onAction = {}, music = { DockMusicWidget(it, config.position.vertical) { } }) { mod ->
                     WorkspaceGeometry(settings.workspace.tree(), mod.padding(8.dp), gap = 5.dp) { slot, pane ->
                         Box(pane.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .75f)), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -88,6 +88,7 @@ fun DockSettings(settings: Settings, previewApps: List<WorkspaceApp>? = null) {
         }
         DockCard {
             DockToggle(R.string.dock_enabled, config.enabled, onChange = { save(config.copy(enabled = it)) })
+            Text("Chạm đồng hồ trên Dock để đổi độ sáng vùng ứng dụng theo ba mức. Dock ngang hiển thị cả pin và nhiệt độ pin điện thoại.", style = MaterialTheme.typography.bodySmall)
             DockToggle(R.string.dock_music_widget, config.musicWidget, R.string.dock_music_widget_hint) { save(config.copy(musicWidget = it)) }
             DockChoice(stringResource(R.string.dock_position), DockPosition.entries, config.position, { it.labelRes }) { save(config.copy(position = it)) }
             DockChoice(stringResource(R.string.dock_size), DockSize.entries, config.size, { it.labelRes }) { save(config.copy(size = it)) }
