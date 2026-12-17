@@ -315,6 +315,66 @@ private fun PhoneNavigation(tab: PhoneTab, select: (PhoneTab) -> Unit) {
 }
 
 @Composable
+private fun FirstConnection(state: ProjectionService.State, refresh: Int, recheck: () -> Unit, open: (Page) -> Unit) {
+    val ctx = LocalContext.current
+    val bridge by net.prototux.aare.adb.AdbBridge.state.collectAsState()
+    val privileged = rememberPrivileged()
+    val missing = SetupChecklist.rows(privileged) {
+        if (it == Capability.SCREEN_CAPTURE) state.audioCapture else it.granted(ctx)
+    }.any { !it.done }
+    val prefs = remember { ctx.getSharedPreferences("connection_guide", 0) }
+    var collapsed by rememberSaveable { mutableStateOf(prefs.getBoolean("done", false)) }
+    var skipAdb by rememberSaveable { mutableStateOf(false) }
+    val step = net.prototux.aare.permissions.connectionStep(bridge.launcherReady || skipAdb, !missing, state.connected)
+    LaunchedEffect(step) {
+        if (step == 4) {
+            prefs.edit().putBoolean("done", true).apply()
+            collapsed = true
+        }
+    }
+    if (collapsed || step == 4) {
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Text(if (bridge.launcherReady) "✓  ADB sẵn sàng" else "ADB chưa sẵn sàng", Modifier.weight(1f))
+            TextButton(onClick = {
+                if (step == 4) open(Page.ADB) else { skipAdb = false; collapsed = false }
+            }) { Text(if (step == 4) "Chi tiết" else "Tiếp tục thiết lập") }
+        }
+    } else {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Bước $step/3", Modifier.weight(1f), color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleSmall)
+                TextButton(onClick = { collapsed = true }) { Text("Để sau") }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (i in 1..3) Spacer(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(8.dp))
+                    .background(if (i <= step) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
+            }
+            when (step) {
+                1 -> {
+                    Text("Kết nối điện thoại", style = MaterialTheme.typography.titleLarge)
+                    net.prototux.aare.adb.AdbSetup(guided = true)
+                    TextButton(onClick = { open(Page.ADB) }) { Text("Ghép lại hoặc nhập cổng thủ công") }
+                    TextButton(onClick = { skipAdb = true }) { Text("Tiếp tục không dùng ADB") }
+                }
+                2 -> {
+                    Text("Quyền của VietAuto", style = MaterialTheme.typography.titleLarge)
+                    Text("Kiểm tra quyền thông báo, micro, vị trí và kết nối. Bạn có thể cấp từng quyền bên dưới.")
+                    Setup(state, refresh, recheck, open)
+                }
+                3 -> {
+                    Text("Kết nối với xe", style = MaterialTheme.typography.titleLarge)
+                    Text("Cắm cáp USB vào xe hoặc chọn kết nối không dây. Xác nhận trên màn hình xe khi được hỏi.")
+                    Button(onClick = { open(Page.CONNECTION) }, modifier = Modifier.fillMaxWidth()) { Text("Thiết lập kết nối xe") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun Home() {
     val ctx = LocalContext.current
     val settings = remember { Settings(ctx) }
@@ -354,13 +414,7 @@ private fun Home() {
                         when (tab) {
                             PhoneTab.HOME -> {
                                 item { Header() }
-                                item {
-                                    val bridge by net.prototux.aare.adb.AdbBridge.state.collectAsState()
-                                    val online = bridge.phase == net.prototux.aare.adb.AdbPhase.CONNECTED
-                                    Button(onClick = { page = Page.ADB }, modifier = Modifier.fillMaxWidth()) {
-                                        Text(if (online) "ADB đã kết nối · Kiểm tra dịch vụ" else "Kết nối ADB với điện thoại")
-                                    }
-                                }
+                                item { FirstConnection(state, refresh, { refresh++ }) { page = it } }
                                 item { StatusCard(state) { page = Page.WORKSPACE } }
                                 item {
                                     net.prototux.aare.workspace.WorkspaceRecoveryOnPhone(

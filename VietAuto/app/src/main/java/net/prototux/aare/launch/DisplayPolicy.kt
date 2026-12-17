@@ -6,5 +6,7 @@ internal fun shouldRetryDisplay(retry: Boolean, keep: Boolean, valid: Boolean, o
 // Only an explicitly enabled, live, non-default screen in a verified independent power group.
 internal fun canWakePane(id: Int, group: Int?, phoneGroup: Int?, optedIn: Boolean, valid: Boolean,
                         asleep: Boolean): Boolean =
-    optedIn && valid && asleep && id > 0 && group != null && group > 0 &&
-        phoneGroup != null && phoneGroup >= 0 && group != phoneGroup
+    optedIn && valid && asleep && id > 0 && independentGroup(group, phoneGroup)
+
+internal fun independentGroup(group: Int?, phoneGroup: Int?) =
+    group != null && group > 0 && phoneGroup != null && phoneGroup >= 0 && group != phoneGroup

@@ -1,6 +1,13 @@
 package net.prototux.aare.launch
 
 class DisplayPolicyTest {
+    @org.junit.Test fun measuredGroups() {
+        check(!independentGroup(0, 0))
+        check(!independentGroup(null, 0))
+        check(!independentGroup(7, null))
+        check(independentGroup(7, 0))
+    }
+
     @org.junit.Test fun wakeOnlyVerifiedIndependentScreen() {
         check(canWakePane(8, 3, 0, true, true, true))
         check(!canWakePane(0, 3, 0, true, true, true))

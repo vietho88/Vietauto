@@ -22,7 +22,7 @@ import android.os.Build
 import android.content.pm.PackageManager
 
 @Composable
-internal fun AdbSetup() {
+internal fun AdbSetup(guided: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by AdbBridge.state.collectAsState()
@@ -57,7 +57,7 @@ internal fun AdbSetup() {
         if (needed.isEmpty()) beginDiscovery() else permissionRequest.launch(needed.toTypedArray())
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Cầu nối ADB của VietAuto", style = MaterialTheme.typography.titleLarge)
+        if (!guided) Text("Cầu nối ADB của VietAuto", style = MaterialTheme.typography.titleLarge)
         Text(when (state.phase) {
             AdbPhase.CONNECTED -> "Đã kết nối ADB với điện thoại"
             AdbPhase.CONNECTING -> "Trạng thái: Đang mở cầu nối"
@@ -87,6 +87,23 @@ internal fun AdbSetup() {
                 }) { Text("Kiểm tra lại") }
             }
         }
+        if (guided) {
+            val reconnect = state.phase == AdbPhase.PAIRED
+            val working = state.phase == AdbPhase.PAIRING || state.phase == AdbPhase.CONNECTING
+            if (state.phase != AdbPhase.CONNECTED) {
+                Text(if (reconnect) "Bật Wi-Fi và Gỡ lỗi không dây để dùng lại khóa đã lưu."
+                    else "Bật Wi-Fi và Gỡ lỗi không dây. Chọn Ghép nối thiết bị bằng mã, rồi nhập 6 số vào thông báo VietAuto.")
+                Button(onClick = { startDiscovery(reconnect) }, enabled = !working, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (working) "Đang kết nối…" else if (reconnect) "Kết nối lại" else "Ghép đôi bằng thông báo")
+                }
+                if (discoveryMessage.isNotEmpty()) Text(discoveryMessage)
+                if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
+                TextButton(onClick = {
+                    runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
+                        .onFailure { message = "Hãy mở Tùy chọn nhà phát triển trong Cài đặt điện thoại." }
+                }) { Text("Mở Tùy chọn nhà phát triển") }
+            }
+        } else {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Ghép đôi ngay trên điện thoại", style = MaterialTheme.typography.titleMedium)
@@ -137,5 +154,6 @@ internal fun AdbSetup() {
             }
         }) { Text("Cấp quyền qua cầu nối ADB") }
         if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

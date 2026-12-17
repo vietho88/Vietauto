@@ -47,3 +47,10 @@ object SetupChecklist {
         }
     }
 }
+
+internal fun connectionStep(bridgeReady: Boolean, permissionsReady: Boolean, connected: Boolean) = when {
+    !bridgeReady -> 1
+    !permissionsReady -> 2
+    !connected -> 3
+    else -> 4
+}

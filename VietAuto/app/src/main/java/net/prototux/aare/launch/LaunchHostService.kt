@@ -51,7 +51,7 @@ class LaunchHostService : ILaunchHost.Stub {
     /** Input with no display to take it was logged, once until the next display. */
     @Volatile private var droppedLogged = false
     @Volatile private var keyboardInCar = false
-    private var separateGroup = false
+    private var streamingDevice: AutoCloseable? = null
     private var lastAttempt = ""
     private var keepRequested = false
     @Volatile private var displayWakeLock: PowerManager.WakeLock? = null
@@ -88,12 +88,17 @@ class LaunchHostService : ILaunchHost.Stub {
         val vd = createDisplay(ctx, surface, width, height, dpi, keepDisplayAwake) ?: return LaunchCode.NO_DISPLAY
         shown(vd, width, height)
         keyboard(displayId, keyboardInCar)
-        keepRequested = keepDisplayAwake && separateGroup
-        if (keepRequested) enableKeepAwakeFallback(ctx, displayId)
+        keepRequested = keepDisplayAwake
+        if (keepRequested && independentGroup(groupOf(vd.display),
+                displayManager(ctx)?.getDisplay(Display.DEFAULT_DISPLAY)?.let(::groupOf))) {
+            enableKeepAwakeFallback(ctx, displayId)
+        }
         if (!launch(ctx, packageName, displayId)) {
             // No empty display, which the car would show as a black screen: the caller says why instead.
             Log.w(TAG, "created display ${displayId} but could not launch $packageName on it")
+            val retryStandard = streamingDevice != null
             stop()
+            if (retryStandard) return start(surface, width, height, dpi, packageName, false)
             return LaunchCode.NOT_STARTED
         }
         return displayId
@@ -149,7 +154,7 @@ class LaunchHostService : ILaunchHost.Stub {
         fun held() = displayWakeLock?.isHeld == true
         if (retry) lastAttempt = ""
         if (shouldRetryDisplay(retry, keepRequested, valid, on && interactive != false, held())) {
-            if (!held() && ctx != null) enableKeepAwakeFallback(ctx, displayId)
+            if (!held() && ctx != null && independentGroup(group, phoneGroup)) enableKeepAwakeFallback(ctx, displayId)
             val asleep = interactive == false || (!on && interactive == null && d.state != Display.STATE_UNKNOWN)
             if (pm != null && d.displayId == displayId &&
                 canWakePane(displayId, group, phoneGroup, keepRequested, valid, asleep)) {
@@ -157,7 +162,8 @@ class LaunchHostService : ILaunchHost.Stub {
             } else if (asleep) lastAttempt = "chưa xác nhận nhóm riêng"
             if (!on && held() && !asleep) refreshOutput()
         }
-        val mode = "nhóm ${group ?: "?"} · điện thoại ${phoneGroup ?: "?"}"
+        val path = if (streamingDevice != null) "Thiết bị ảo" else "Màn hình thường"
+        val mode = "$path · nhóm ${group ?: "?"} · điện thoại ${phoneGroup ?: "?"}"
         val power = when {
             !valid -> "mất bề mặt"
             on -> "đang bật"
@@ -271,10 +277,11 @@ class LaunchHostService : ILaunchHost.Stub {
         displayWakeLock?.let { lock -> runCatching { if (lock.isHeld) lock.release() } }
         displayWakeLock = null
         keepRequested = false
-        separateGroup = false
         lastAttempt = ""
         display?.let { focusPhone(displayId); runCatching { it.release() } }
         display = null
+        streamingDevice?.let { runCatching { it.close() } }
+        streamingDevice = null
         displayId = -1
     }
 
@@ -321,6 +328,24 @@ class LaunchHostService : ILaunchHost.Stub {
 
     private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int, independent: Boolean = false): VirtualDisplay? {
         val dm = displayManager(ctx) ?: return null
+        if (independent && Build.VERSION.SDK_INT >= 34 && android.os.Process.myUid() == 2000) {
+            val flags = (FULL_FLAGS and FLAG_OWN_DISPLAY_GROUP.inv()) or FLAG_OWN_FOCUS or
+                FLAG_SUPPORTS_TOUCH or FLAG_DESTROY_CONTENT_ON_REMOVAL or FLAG_TOUCH_FEEDBACK_DISABLED
+            val pane = StreamingPane.open(ctx, surface, w, h, dpi, flags)
+            if (pane != null) {
+                val (vd, device) = pane
+                val group = groupOf(vd.display)
+                val phone = dm.getDisplay(Display.DEFAULT_DISPLAY)?.let(::groupOf)
+                if (independentGroup(group, phone)) {
+                    streamingDevice = device
+                    Log.i(TAG, "VirtualDevice display=${vd.display.displayId} group=$group phone=$phone")
+                    return vd
+                }
+                Log.w(TAG, "Unconfirmed device group $group phone=$phone")
+                runCatching { vd.release() }
+                runCatching { device.close() }
+            }
+        }
         // Preferred flags for hosting a foreign app interactively; fall back to the plain public ones
         // if the framework rejects the hidden bits for this uid/version.
         val profiles = intArrayOf(FULL_FLAGS, FULL_FLAGS and FLAG_ALWAYS_UNLOCKED.inv(),
@@ -332,7 +357,6 @@ class LaunchHostService : ILaunchHost.Stub {
                 .onFailure { Log.w(TAG, "createVirtualDisplay(flags=$flags) failed: ${it.message}") }
                 .getOrNull()
             if (vd != null) {
-                separateGroup = flags and FLAG_OWN_DISPLAY_GROUP != 0
                 return vd
             }
         }
@@ -536,6 +560,7 @@ class LaunchHostService : ILaunchHost.Stub {
             HiddenApi.exempt(
                 "Landroid/app/ActivityThread;", "Landroid/app/ActivityManager;", "Landroid/app/IActivityManager", "Landroid/app/IApplicationThread;",
                 "Landroid/app/ProfilerInfo;", "Landroid/hardware/input/InputManager;", "Landroid/hardware/input/InputManagerGlobal;",
+                "Landroid/companion/virtual/",
                 "Landroid/hardware/display/DisplayManager;", "Landroid/os/PowerManager;",
                 "Landroid/view/Display;", "Landroid/view/DisplayInfo;", "Landroid/view/MotionEvent;", "Landroid/view/KeyEvent;",
                 "Landroid/os/ServiceManager;", "Landroid/view/IWindowManager", "Landroid/app/ActivityTaskManager", "Landroid/app/IActivityTaskManager", "Landroid/app/TaskInfo;",
@@ -556,6 +581,9 @@ class LaunchHostService : ILaunchHost.Stub {
         const val FLAG_PUBLIC = 1 shl 0
         const val FLAG_PRESENTATION = 1 shl 1
         const val FLAG_OWN_CONTENT_ONLY = 1 shl 3 // without it an empty public display mirrors the phone's screen
+        const val FLAG_SUPPORTS_TOUCH = 1 shl 6
+        const val FLAG_DESTROY_CONTENT_ON_REMOVAL = 1 shl 8
+        const val FLAG_TOUCH_FEEDBACK_DISABLED = 1 shl 13
         const val FLAG_TRUSTED = 1 shl 10 // hidden, API 29+
         const val FLAG_OWN_DISPLAY_GROUP = 1 shl 11 // hidden, API 31+
         const val FLAG_OWN_FOCUS = 1 shl 14
