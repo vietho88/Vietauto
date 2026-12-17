@@ -4,14 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AdbBridgeStateTest {
-    @org.junit.Test fun restartOnArrivalOnlyWithConsentAndOutsideManualPairing() {
-        check(shouldRecover(true, AdbPhase.PAIRED, false, false))
-        check(shouldRecover(true, AdbPhase.CONNECTED, false, false))
-        check(shouldRecover(true, AdbPhase.CONNECTING, true, true))
-        check(!shouldRecover(true, AdbPhase.PAIRED, true, false))
-        check(!shouldRecover(true, AdbPhase.PAIRING, true, true))
-        check(!shouldRecover(true, AdbPhase.CONNECTING, false, false))
-        for (phase in AdbPhase.entries) check(!shouldRecover(false, phase, false, false))
+    @Test fun onlyRestartAfterFailureWithConsentAndOutsideManualPairing() {
+        val fresh = CarReconnect()
+        check(!fresh.mayRestart(true, AdbPhase.PAIRED, false))
+        val failed = fresh.failed()
+        check(failed.mayRestart(true, AdbPhase.PAIRED, false))
+        check(!failed.mayRestart(true, AdbPhase.PAIRED, true))
+        check(!failed.failed().mayRestart(true, AdbPhase.PAIRED, false))
+        for (phase in AdbPhase.entries) {
+            check(!failed.mayRestart(false, phase, false))
+            if (phase != AdbPhase.PAIRED) check(!failed.mayRestart(true, phase, false))
+        }
+    }
+    @Test fun oneRestartPerSessionEvenAfterAnotherOutage() {
+        val recovered = CarReconnect().failed().copy(restarted = true).online()
+        check(!recovered.failed().mayRestart(true, AdbPhase.PAIRED, false))
+        check(CarReconnect().failed().mayRestart(true, AdbPhase.PAIRED, false))
     }
     @org.junit.Test fun staleTransportAfterSwitchingWifi() {
         check(lostTransport(IllegalStateException("connect() must be called first")))
@@ -20,16 +28,18 @@ class AdbBridgeStateTest {
         check(!lostTransport(SecurityException()))
     }
 
-    @org.junit.Test fun reconnectOnlyDuringCarSessionAndBoundRetries() {
+    @Test fun delaysGrowAndRetriesAreBoundedUntilTheNextConnection() {
         var retry = CarReconnect()
-        check(!retry.tick(false, false).shouldTry)
-        val attempts = (1..100).filter {
-            retry = retry.tick(true, false)
-            retry.shouldTry
+        val delays = mutableListOf<Long>()
+        repeat(100) {
+            if (!retry.exhausted) {
+                retry = retry.failed()
+                delays.add(retry.retryDelayMs)
+            }
         }
-        check(attempts == listOf(1, 4, 19, 37))
-        check(retry.tick(true, true).tick(true, false).shouldTry)
-        check(retry.tick(false, false).tick(true, false).shouldTry)
+        assertEquals(listOf(2_000L, 5_000L, 12_000L, 0L), delays)
+        check(retry.exhausted)
+        assertEquals(CarReconnect(), retry.online())
     }
 
     @org.junit.Test fun resumeRequiresSavedIdentityAndIdleWirelessSession() {

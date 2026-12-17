@@ -24,6 +24,16 @@ class Settings(context: Context) {
         get() = net.prototux.aare.workspace.WorkspaceConfig.parse(prefs.getString("vf6_workspace", null))
         set(value) = prefs.edit { putString("vf6_workspace", value.toJson()) }
 
+    // Workspace assignments and split weights are persisted as each change is committed.
+    // Remember only the slot index locally, never a second (possibly revoked) app list.
+    var resumeWorkspace: Boolean
+        get() = prefs.getBoolean("resume_workspace", true)
+        set(value) = prefs.edit { putBoolean("resume_workspace", value) }
+
+    internal var lastWorkspaceSlot: Int
+        get() = prefs.getInt("last_workspace_slot", 0)
+        set(value) = prefs.edit { putInt("last_workspace_slot", value) }
+
     internal fun workspacePreset(slot: WorkspacePreset): WorkspaceConfig? =
         WorkspacePreset.read(prefs.getString(slot.key, null))
 

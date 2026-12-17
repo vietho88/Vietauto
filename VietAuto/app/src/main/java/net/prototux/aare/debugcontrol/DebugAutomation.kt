@@ -50,9 +50,6 @@ object DebugAutomation {
         scope.launch {
             ProjectionService.state.map { it.connected }.distinctUntilChanged().collect { connected ->
                 updateConnection(app, connected)
-                if (connected && DebugPreferences(app).recoverWireless) {
-                    withContext(Dispatchers.IO) { net.prototux.aare.adb.AdbBridge.onCarConnected(app) }
-                }
             }
         }
     }
@@ -76,8 +73,7 @@ object DebugAutomation {
                 write(context, AndroidSettings.Global.DEVELOPMENT_SETTINGS_ENABLED, 1)
                 write(context, AndroidSettings.Global.ADB_ENABLED, 1)
                 write(context, "adb_wifi_enabled", 1)
-                if (!prefs.recoverWireless && !net.prototux.aare.adb.AdbBridge.isConnected(context))
-                    net.prototux.aare.adb.AdbBridge.resume(context)
+                // The car-session observer in AdbBridge waits for these settings before discovery.
             }.exceptionOrNull()?.let { "Chưa khôi phục đủ. Kiểm tra Wi-Fi và kết nối lại ADB ở Trang chủ. ${it.message}" }
             refresh(context)
         }

@@ -54,9 +54,16 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     var pending by remember { mutableStateOf<WorkspaceSwitch?>(null) }
     // Hold just the chosen metadata until CarRuntime's asynchronous allow-list refresh.
     // A provisional entry is parked-only, never classified as a navigation app.
+    // Manual reopen also resets this pane's automatic retry budget.
+    val reopens = remember { mutableStateMapOf<String, Int>() }
     val provisional = remember { mutableStateMapOf<String, CarAppEntry>() }
     var focusedPackage by remember { mutableStateOf<String?>(null) }
-    var focusedSlot by remember { mutableIntStateOf(0) }
+    var focusedSlot by remember { mutableIntStateOf(runtime.initialWorkspaceSlot(config.panes)) }
+    LaunchedEffect(focusedSlot, config) {
+        if (focusedSlot in 0 until config.panes && pending == null && presetChange == null) {
+            runtime.rememberWorkspaceSlot(focusedSlot)
+        }
+    }
     var choosing by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf(false) }
     var layoutPicker by remember { mutableStateOf(false) }
@@ -315,7 +322,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                     // Keep one call site and key for the candidate before and after promotion.
                     // Only the outgoing pane is disposed, and only after a successful launch.
                     val layers = request?.layers(slot) ?: listOf(pkg)
-                    for (layer in layers) key(layer) {
+                    for (layer in layers) key(layer, layer?.let { reopens[it] }) {
                         val candidate = request?.takeIf { it.target == layer }
                         // A refresh can temporarily omit phone apps while Shizuku is unavailable.
                         // Keep an already mounted pane at the same call site; never reconnect a
@@ -337,25 +344,58 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                         else if (app != null && WorkspaceRecoveryPolicy.mountPhonePane(helper, mountedApp != null)) {
                             val shown = standaloneDisplay(settings.standaloneDrivingRules[app.packageName],
                                 runtime.ui.drivingRestricted, app.isNavigation)
-                            // Distinct Shizuku tags shield a replacement from a late old release.
-                            val helperKey = remember { "workspace:$layer:${java.util.UUID.randomUUID()}" }
-                            StandaloneAppScreen(runtime, shown != StandaloneDisplay.SHOWN, app.packageName,
-                                Modifier.fillMaxSize(), audioOnly = shown == StandaloneDisplay.AUDIO_ONLY,
-                                appId = "workspace:$layer", helperKey = helperKey,
-                                showPhoneAppLabel = false,
-                                onPhase = { phase ->
-                                    mountedApp = app
-                                    launchPhase = phase
-                                    SupportLog.record(when (phase) {
-                                        LaunchPhase.STARTING -> SupportEvent.LAUNCH_STARTED
-                                        LaunchPhase.STARTED -> SupportEvent.LAUNCH_READY
-                                        LaunchPhase.FAILED -> SupportEvent.LAUNCH_FAILED
-                                        LaunchPhase.DIED -> SupportEvent.DISPLAY_LOST
-                                    })
-                                    if (candidate != null && phase != LaunchPhase.STARTING) {
-                                        finish(candidate, phase == LaunchPhase.STARTED)
+                            if (launchPhase == LaunchPhase.STARTED && shown == StandaloneDisplay.SHOWN &&
+                                candidate == null && config.packages.getOrNull(slot) == app.packageName) {
+                                DisposableEffect(runtime, app.packageName, slot) {
+                                    runtime.startedPanes[app.packageName] = slot
+                                    onDispose {
+                                        if (runtime.startedPanes[app.packageName] == slot) runtime.startedPanes.remove(app.packageName)
                                     }
-                                })
+                                }
+                            }
+                            var attempts by remember { mutableIntStateOf(0) }
+                            var generation by remember { mutableIntStateOf(0) }
+                            val retryMs = WorkspaceRecoveryPolicy.retryDelayMs(launchPhase, attempts, ready,
+                                shown == StandaloneDisplay.SHOWN && (!restricted || app.isNavigation),
+                                pending != null || presetChange != null || choosing != null || layoutPicker || editing)
+                            LaunchedEffect(launchPhase, retryMs, slot) {
+                                if (launchPhase == LaunchPhase.STARTED && attempts > 0) {
+                                    // A rapidly failing helper cannot replenish its own retry budget.
+                                    delay(60_000)
+                                    if (launchPhase == LaunchPhase.STARTED) attempts = 0
+                                } else if (retryMs != null) {
+                                    delay(retryMs)
+                                    if (launchPhase != LaunchPhase.DIED && launchPhase != LaunchPhase.FAILED) return@LaunchedEffect
+                                    if (pending != null || presetChange != null || choosing != null || layoutPicker || editing ||
+                                        !settings.standaloneApps || settings.workspace.packages.getOrNull(slot) != app.packageName ||
+                                        app.packageName !in settings.standaloneAppPackages || !Privileged.now(context).appLauncher ||
+                                        (runtime.ui.drivingRestricted && !app.isNavigation)) return@LaunchedEffect
+                                    attempts++
+                                    launchPhase = null
+                                    generation++
+                                }
+                            }
+                            key(generation) {
+                                // Distinct Shizuku tags shield a replacement from a late old release.
+                                val helperKey = remember { "workspace:$layer:${java.util.UUID.randomUUID()}" }
+                                StandaloneAppScreen(runtime, shown != StandaloneDisplay.SHOWN, app.packageName,
+                                    Modifier.fillMaxSize(), audioOnly = shown == StandaloneDisplay.AUDIO_ONLY,
+                                    appId = "workspace:$layer", helperKey = helperKey,
+                                    showPhoneAppLabel = false,
+                                    onPhase = { phase ->
+                                        mountedApp = app
+                                        launchPhase = phase
+                                        SupportLog.record(when (phase) {
+                                            LaunchPhase.STARTING -> SupportEvent.LAUNCH_STARTED
+                                            LaunchPhase.STARTED -> SupportEvent.LAUNCH_READY
+                                            LaunchPhase.FAILED -> SupportEvent.LAUNCH_FAILED
+                                            LaunchPhase.DIED -> SupportEvent.DISPLAY_LOST
+                                        })
+                                        if (candidate != null && phase != LaunchPhase.STARTING) {
+                                            finish(candidate, phase == LaunchPhase.STARTED)
+                                        }
+                                    })
+                            }
                             // A driving restriction remains the highest-priority presentation policy.
                             if (candidate == null && failed && !ready && shown == StandaloneDisplay.SHOWN) {
                                 WorkspacePaneRecovery(helper, Modifier.fillMaxSize())
@@ -404,10 +444,20 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
         }
         // Keep surfaces mounted underneath the car picker, without creating a separate window.
         pickerSlot?.let { slot ->
+            val current = config.packages[slot]?.takeIf { it != WorkspaceConfig.DASHBOARD && it in allowedPackages }
+            val reopen: (() -> Unit)? = if (current == null) null else ({
+                if (choosing == slot && !runtime.ui.drivingRestricted && settings.standaloneApps &&
+                    settings.workspace.packages.getOrNull(slot) == current &&
+                    current in settings.standaloneAppPackages && Privileged.now(context).appLauncher) {
+                    choosing = null
+                    reopens[current] = (reopens[current] ?: 0) + 1
+                    runtime.refreshApps()
+                }
+            })
             WorkspaceCarPicker(slot, catalog?.getOrNull().orEmpty(), onPick = { pkg ->
                 if (choosing == slot) selectPackage(slot, pkg)
             }, onDismiss = { dismissPicker() }, loading = catalog == null, error = catalog?.isFailure == true,
-                retry = { catalogGeneration++ })
+                retry = { catalogGeneration++ }, reopen = reopen)
         }
     }
 }

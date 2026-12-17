@@ -80,8 +80,8 @@ fun DebugAutomationScreen(openAdb: () -> Unit) {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Tự tắt/bật gỡ lỗi Wi-Fi khi kết nối xe", style = MaterialTheme.typography.titleMedium)
-                Text("Ngay khi kết nối xe, VietAuto tắt rồi bật lại gỡ lỗi Wi-Fi một lần và tìm lại cổng ADB, kể cả khi đang kết nối. Các phiên ADB Wi-Fi khác có thể bị ngắt. Cần bật sẵn gỡ lỗi Wi-Fi và xác nhận mạng nếu Android hỏi.", style = MaterialTheme.typography.bodySmall)
+                Text("Khởi động lại gỡ lỗi Wi-Fi nếu ADB mất kết nối", style = MaterialTheme.typography.titleMedium)
+                Text("VietAuto thử dùng khóa đã lưu trước. Nếu chưa nối được, ứng dụng có thể tắt rồi bật lại gỡ lỗi Wi-Fi tối đa một lần mỗi phiên xe. Các phiên ADB Wi-Fi khác có thể bị ngắt. Cần bật sẵn gỡ lỗi Wi-Fi và xác nhận mạng nếu Android hỏi.", style = MaterialTheme.typography.bodySmall)
             }
             Switch(recover, enabled = (state.permission || recover) && !busy && android.os.Build.VERSION.SDK_INT >= 30,
                 onCheckedChange = { recover = it; prefs.recoverWireless = it })

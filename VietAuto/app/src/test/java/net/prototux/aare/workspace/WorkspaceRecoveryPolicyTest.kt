@@ -1,10 +1,27 @@
 package net.prototux.aare.workspace
 
+import net.prototux.aare.launch.LaunchPhase
+
 import org.junit.Assert.*
 import org.junit.Test
 import net.prototux.aare.workspace.WorkspaceHelperStatus.*
 
 class WorkspaceRecoveryPolicyTest {
+    @Test fun onlyLostOrFailedPanesGetTwoRetries() {
+        with(WorkspaceRecoveryPolicy) {
+            for (phase in listOf(null, LaunchPhase.STARTING, LaunchPhase.STARTED))
+                assertNull(retryDelayMs(phase, 0, true, true, false))
+            for (phase in listOf(LaunchPhase.DIED, LaunchPhase.FAILED)) {
+                assertEquals(2_000L, retryDelayMs(phase, 0, true, true, false))
+                assertEquals(6_000L, retryDelayMs(phase, 1, true, true, false))
+                assertNull(retryDelayMs(phase, 2, true, true, false))
+                assertNull(retryDelayMs(phase, 0, false, true, false))
+                assertNull(retryDelayMs(phase, 0, true, false, false))
+                assertNull(retryDelayMs(phase, 0, true, true, true))
+            }
+        }
+    }
+
     @Test fun readinessSeparatesRootPermissionAndUnsupportedDevice() {
         assertEquals(READY, WorkspaceRecoveryPolicy.helper(true, true, true, false, false))
         assertEquals(DISABLED, WorkspaceRecoveryPolicy.helper(false, true, true, true, false))

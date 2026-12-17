@@ -665,7 +665,9 @@ private fun OldAndroidNotice(settings: Settings) {
 @Composable
 private fun StatusCard(state: ProjectionService.State, onSetup: () -> Unit) {
     val ctx = LocalContext.current
-    val gradient = Brush.linearGradient(listOf(Color(0xFF314FB4), Color(0xFF1D2C73)))
+    val smartStatus by net.prototux.aare.adb.AdbBridge.smartStatus.collectAsState()
+    val settings = remember { Settings(ctx) }
+    val gradient = Brush.linearGradient(listOf(Color(0xFF193C59), Color(0xFF122344)))
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(gradient).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -679,20 +681,45 @@ private fun StatusCard(state: ProjectionService.State, onSetup: () -> Unit) {
             }
             Column {
                 Text(
-                    stringResource(if (state.connected) R.string.phone_vehicle_connected else R.string.phone_vehicle_waiting),
+                    "Smart Connect",
                     style = MaterialTheme.typography.labelLarge, color = Color(0xFFDCE5FF),
                 )
                 Text(
-                    if (state.connected) state.status else stringResource(R.string.notif_status_not_connected),
+                    when {
+                        state.connected -> state.headUnit.ifBlank { "Đang nhận diện xe…" }
+                        state.findingCar -> state.status
+                        else -> stringResource(R.string.phone_vehicle_waiting)
+                    },
                     style = MaterialTheme.typography.titleLarge, color = Color.White,
                 )
             }
         }
-        val certLabel = stringResource(R.string.setup_status_certificate, state.certificate)
-        val detail = if (state.connected) listOf(state.transport, state.video, certLabel)
-            .filter { it.isNotBlank() }.joinToString("\n")
-        else stringResource(R.string.setup_status_disconnected_hint)
-        Text(detail, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE1E9FF))
+        if (state.connected) {
+            val runtime = net.prototux.aare.host.CarRuntime.projected
+            val screen = runtime?.ui?.screen
+            val detail = listOf(state.transport, state.video).filter { it.isNotBlank() }.joinToString("  ·  ")
+            if (detail.isNotBlank()) Text(detail, style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE1E9FF))
+            if (smartStatus.isNotBlank()) Text(smartStatus, color = Color(0xFFA3ECDD), style = MaterialTheme.typography.bodyMedium)
+            if (runtime != null && screen == net.prototux.aare.ui.car.CarScreen.App(net.prototux.aare.host.CarRuntime.WORKSPACE_ID)) {
+                var layout by remember(runtime) { mutableStateOf(settings.workspace) }
+                DisposableEffect(runtime) {
+                    val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+                        if (key == "vf6_workspace") layout = settings.workspace
+                    }
+                    settings.registerListener(listener)
+                    onDispose { settings.unregisterListener(listener) }
+                }
+                val apps = layout.packages.take(layout.panes).filterNotNull()
+                    .filterNot { it == net.prototux.aare.workspace.WorkspaceConfig.DASHBOARD }
+                val started = apps.count { it in runtime.startedPanes }
+                Text(if (apps.isEmpty()) "Bố cục ${layout.panes} ô" else "Đã mở $started/${apps.size} ô ứng dụng",
+                    style = MaterialTheme.typography.labelLarge, color = Color.White)
+            }
+        } else if (state.findingCar) {
+            androidx.compose.material3.LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Color(0xFF71E7D7))
+        } else {
+            Text(stringResource(R.string.setup_status_disconnected_hint), style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE1E9FF))
+        }
         state.lastError?.let {
             Text(stringResource(R.string.setup_status_last_error, it), style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFDAD7))
         }
@@ -709,13 +736,13 @@ private fun StatusCard(state: ProjectionService.State, onSetup: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color(0xFF1A2B62)),
         ) { Text(stringResource(R.string.phone_setup_car)) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (state.connected) {
-                Pill(stringResource(R.string.setup_disconnect), null) { ProjectionService.disconnect(ctx) }
+            if (state.connected || state.findingCar) {
+                Pill(if (state.connected) stringResource(R.string.setup_disconnect) else "Dừng tìm xe", null) { ProjectionService.disconnect(ctx) }
             } else {
                 Pill("Kết nối xe", null) {
                     ProjectionService.probeUsb(ctx)
                     ProjectionService.probeWireless(ctx)
-                    android.widget.Toast.makeText(ctx, "Đang tìm xe qua USB hoặc Bluetooth nếu đã bật kết nối không dây", android.widget.Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, if (settings.wireless) "Đang tìm xe qua USB và Bluetooth" else "Đang tìm xe qua USB", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -903,6 +930,7 @@ internal fun Context.startSafely(intent: Intent, fallback: Intent? = null) {
 @Composable
 private fun ConnectionSettings(settings: Settings, refresh: Int) {
     var wireless by remember { mutableStateOf(settings.wireless) }
+    var resumeWorkspace by remember { mutableStateOf(settings.resumeWorkspace) }
     var wirelessCompat by remember { mutableStateOf(settings.wirelessCompatibility) }
     var checkUpdates by remember { mutableStateOf(settings.checkUpdates) }
     // What "Check now" found, shown next to it; [checking] while it asks.
@@ -945,6 +973,9 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                 Text(stringResource(R.string.setup_hint_wireless_compat), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(8.dp))
             }
+            Toggle("Mở lại các ô khi lên xe",
+                "Khôi phục bố cục, ứng dụng còn được phép và ô đã chọn. Tắt để bắt đầu ở bảng điều khiển trong lần kết nối sau.",
+                resumeWorkspace) { resumeWorkspace = it; settings.resumeWorkspace = it }
             Toggle(stringResource(R.string.setup_toggle_resume_music_title), stringResource(R.string.setup_toggle_resume_music_subtitle), resume) { resume = it; settings.resumeMedia = it }
             Toggle(stringResource(R.string.setup_toggle_pause_while_recording_title), stringResource(R.string.setup_toggle_pause_while_recording_subtitle), pauseWhileRecording) {
                 pauseWhileRecording = it; settings.pauseWhileRecording = it

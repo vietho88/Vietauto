@@ -1,6 +1,7 @@
 package net.prototux.aare.launch
 
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
@@ -65,8 +66,20 @@ internal class LaunchSession(
     /** How long a release waits for the helper to stop its display before it unbinds all the same. */
     private val stopTimeoutMs: Long = STOP_TIMEOUT_MS,
     private val releaseSurface: (Surface) -> Unit = Surface::release,
-) {
+) : DisplayManager.DisplayListener {
     val frameCount = java.util.concurrent.atomic.AtomicLong()
+    // ON/OFF changes and a static picture are normal. Only react to actual removal of
+    // *our* current virtual display, and never to an old one being replaced on purpose.
+    private var displays: DisplayManager? = null
+    private var activeDisplay: Int? = null
+    override fun onDisplayAdded(displayId: Int) = Unit
+    override fun onDisplayChanged(displayId: Int) = Unit
+    override fun onDisplayRemoved(displayId: Int) {
+        if (released || activeDisplay != displayId) return
+        activeDisplay = null
+        onHelperDied()
+    }
+
     private val lock = Any()
     /** The calls not yet made, oldest first. [queue] holds one [next] for each. Guarded by [lock]. */
     private var waiting = emptyList<HelperCall>()
@@ -98,6 +111,7 @@ internal class LaunchSession(
         for (effect in send(event)) when (effect) {
             LaunchEffect.Resize -> { resize(picture, dpi); taken = true }
             is LaunchEffect.SpawnWorker -> {
+                activeDisplay = null
                 handOver(picture) { steps(send(LaunchEvent.WorkerStarted(effect.surface)), picture, start, onStarted) }
                 taken = true
             }
@@ -159,6 +173,8 @@ internal class LaunchSession(
             live.remove(this)
             waiting = waiting + HelperCall.Step(::letGo)
         }
+        displays?.let { runCatching { it.unregisterDisplayListener(this) } }
+        displays = null
         helper.abandonConnect()
         queue.execute(::next)
     }
@@ -223,7 +239,10 @@ internal class LaunchSession(
     private fun report(effect: LaunchEffect.Report, onStarted: (Boolean) -> Unit) {
         for (told in send(LaunchEvent.StartReported(effect.surface, effect.id))) when (told) {
             is LaunchEffect.Log -> log("launched app: $packageName not started (${told.reason.name.lowercase()})")
-            is LaunchEffect.Result -> onStarted(told.started)
+            is LaunchEffect.Result -> {
+                activeDisplay = effect.id.takeIf { told.started && it > 0 }
+                onStarted(told.started)
+            }
             else -> Unit
         }
     }
@@ -313,6 +332,13 @@ internal class LaunchSession(
             lateinit var session: LaunchSession
             val launcher = AppLauncher(context, key) { session.helperDied() }
             session = LaunchSession(launcher, packageName, HelperQueues.shared.of(key), Executor { handler.post(it) }, send, onDestinationLost, onHelperDied)
+            if (key.startsWith("workspace:")) {
+                // Some devices filter private display events. Binder death still works there.
+                session.displays = runCatching {
+                    context.applicationContext.getSystemService(DisplayManager::class.java)
+                        ?.also { it.registerDisplayListener(session, handler) }
+                }.getOrNull()
+            }
             live.add(session)
             return session
         }

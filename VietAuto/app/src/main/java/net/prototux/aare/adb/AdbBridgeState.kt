@@ -39,19 +39,25 @@ object AdbPairingInput {
     fun validCode(value: String): Boolean = value.length == 6 && value.all { it in '0'..'9' }
 }
 
-// Two-second monitor ticks. Allow Wi-Fi to settle and re-discover after an old port expires.
-internal data class CarReconnect(val ticks: Int = 0) {
-    fun tick(car: Boolean, online: Boolean) = when {
-        !car || online -> CarReconnect()
-        ticks >= 38 -> this
-        else -> CarReconnect(ticks + 1)
+/** One budget per outage, one optional wireless restart across all outages in a car session. */
+internal data class CarReconnect(val failures: Int = 0, val restarted: Boolean = false) {
+    val exhausted get() = failures >= MAX_ATTEMPTS
+    val retryDelayMs get() = when (failures) {
+        1 -> 2_000L
+        2 -> 5_000L
+        3 -> 12_000L
+        else -> 0L
     }
-    val shouldTry get() = ticks == 1 || ticks == 4 || ticks == 19 || ticks == 37
+    fun failed() = copy(failures = (failures + 1).coerceAtMost(MAX_ATTEMPTS))
+    fun online() = if (failures == 0) this else copy(failures = 0)
+    fun mayRestart(optedIn: Boolean, phase: AdbPhase, busy: Boolean) =
+        failures == 1 && !restarted && optedIn && phase == AdbPhase.PAIRED && !busy
+
+    companion object {
+        const val MAX_ATTEMPTS = 4
+    }
 }
 
 internal fun lostTransport(error: Exception): Boolean =
     error is java.io.IOException ||
         (error is IllegalStateException && error.message?.contains("connect() must be called first") == true)
-
-internal fun shouldRecover(optedIn: Boolean, phase: AdbPhase, busy: Boolean, automatic: Boolean): Boolean =
-    optedIn && phase != AdbPhase.PAIRING && (phase != AdbPhase.CONNECTING || automatic) && (!busy || automatic)

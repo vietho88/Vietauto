@@ -1,12 +1,18 @@
-# VietAuto VF6
+# VietAuto
+
+**[Tải VietAuto 0.8.0](https://github.com/vietho88/Vietauto/releases/download/v0.8.0/VietAuto-0.8.0.apk)** · [Hướng dẫn Smart Connect và khôi phục ô](docs/DISPLAY-0.8.0.md)
+
+Trên điện thoại, ngắt phiên chiếu rồi mở **Cài đặt → Cập nhật VietAuto → Kiểm tra cập nhật**. Chọn tải và xác nhận cài đặt để giữ cấu hình. Không cần gỡ ứng dụng trước.
+
+VietAuto kết nối với màn hình ô tô qua USB hoặc không dây, hỗ trợ chia 1–4 ô, thanh dock tùy chỉnh và cầu nối ADB tích hợp. Với điện thoại đã ghép đôi, Smart Connect tìm lại cổng ADB khi chuyển mạng. Quyền và khả năng hiển thị tùy thuộc điện thoại, ứng dụng và xe.
+
+## Lịch sử phát hành
 
 **[Tải VietAuto 0.6.6](https://github.com/vietho88/Vietauto/releases/download/v0.6.6/VietAuto-VF6-0.6.6.apk)** · [AMOLED và khôi phục hình sau mở khóa](docs/ADB-0.6.6.md)
 
 **[Tải VietAuto 0.6.5](https://github.com/vietho88/Vietauto/releases/download/v0.6.5/VietAuto-VF6-0.6.5.apk)** · [Tự kết nối lại ADB](docs/ADB-0.6.5.md)
 
 **[Tải VietAuto 0.6.4](https://github.com/vietho88/Vietauto/releases/download/v0.6.4/VietAuto-VF6-0.6.4.apk)** · [Thiết lập ADB theo phiên xe](docs/ADB-0.6.4.md)
-
-## Các bản trước
 
 Bản **0.6.2 beta 1** làm mềm các ô bằng góc bo tròn và viền nhẹ, thêm tay kéo trực tiếp ở đường chia, thu gọn dock và thêm thẻ điều khiển YouTube Music. [Hướng dẫn](docs/SOFT-DOCK-0.6.2.md) · [Tải APK thử nghiệm](https://github.com/vietho88/Vietauto/releases/tag/v0.6.2-beta1).
 

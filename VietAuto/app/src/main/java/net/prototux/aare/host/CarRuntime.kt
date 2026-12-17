@@ -144,7 +144,19 @@ class CarRuntime(
     private val phoneScreenAllowed: Boolean = true,
 ) : HostEnvironment {
 
-    val ui = CarUiState().apply { screen = CarScreen.App(WORKSPACE_ID) }
+    val ui = CarUiState().apply {
+        screen = if (!primary || settings.resumeWorkspace) CarScreen.App(WORKSPACE_ID) else CarScreen.Dashboard
+    }
+
+    internal val startedPanes = mutableStateMapOf<String, Int>()
+    internal fun initialWorkspaceSlot(count: Int): Int =
+        if (primary && settings.resumeWorkspace) settings.lastWorkspaceSlot.coerceIn(0, count - 1) else 0
+
+    internal fun rememberWorkspaceSlot(slot: Int) {
+        if (primary && !stopped && settings.resumeWorkspace && settings.lastWorkspaceSlot != slot) {
+            settings.lastWorkspaceSlot = slot
+        }
+    }
     val icons = IconLoader(context, this)
     private val main = Handler(Looper.getMainLooper())
 
@@ -1502,14 +1514,15 @@ class CarRuntime(
             kind == CarAppKind.STANDALONE || pkg !in hidden
 
         /** Started runtimes, oldest first. Main thread. */
-        private val running = ArrayList<CarRuntime>()
+        private val running = androidx.compose.runtime.mutableStateListOf<CarRuntime>()
+        internal val projected: CarRuntime? get() = running.lastOrNull { it.primary }
 
         /**
          * The car screen being driven now, for the voice assistant's car tools: the car session's
          * runtime, or the preview's when no car is connected (opening or closing the preview
          * during a drive doesn't take the car away). Main thread.
          */
-        val active: CarRuntime? get() = running.lastOrNull { it.primary } ?: running.lastOrNull()
+        val active: CarRuntime? get() = projected ?: running.lastOrNull()
     }
 }
 

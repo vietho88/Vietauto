@@ -1,9 +1,22 @@
 package net.prototux.aare.workspace
 
+import net.prototux.aare.launch.LaunchPhase
+
 internal enum class WorkspaceHelperStatus { READY, DISABLED, UNSUPPORTED, START_SHIZUKU, ALLOW_SHIZUKU, CHECK_SHIZUKU }
 internal enum class WorkspaceRecoverySurface { NONE, CAR_LINK, PHONE_HELPER }
 
 internal object WorkspaceRecoveryPolicy {
+    /** Per mounted pane. Never interrupt a switch, a preset preview or a restricted surface. */
+    fun retryDelayMs(phase: LaunchPhase?, attempts: Int, ready: Boolean, visible: Boolean,
+        busy: Boolean): Long? {
+        if (!ready || !visible || busy || (phase != LaunchPhase.DIED && phase != LaunchPhase.FAILED)) return null
+        return when (attempts) {
+            0 -> 2_000L
+            1 -> 6_000L
+            else -> null
+        }
+    }
+
     fun helper(enabled: Boolean, androidSupported: Boolean, launcherReady: Boolean,
         shizukuRunning: Boolean, shizukuNeedsPermission: Boolean): WorkspaceHelperStatus = when {
         !enabled -> WorkspaceHelperStatus.DISABLED

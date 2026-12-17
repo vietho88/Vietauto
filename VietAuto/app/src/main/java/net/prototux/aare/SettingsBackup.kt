@@ -33,6 +33,7 @@ object SettingsBackup {
      */
     val ALLOWED: Map<String, Type> = mapOf(
         "vf6_workspace" to Type.STRING,
+        "resume_workspace" to Type.BOOLEAN,
         "vf6_dock_v1" to Type.STRING, // references only; importing never grants app or Shizuku access
         "verbose_protocol_log" to Type.BOOLEAN,
         "wireless" to Type.BOOLEAN,
@@ -172,6 +173,7 @@ object SettingsBackup {
      */
     val NOT_BACKED_UP: Set<String> = setOf(
         "defaults_settled", // whether this install's defaults were set up
+        "last_workspace_slot", // Local focus history, not a workspace configuration.
         "vf6_passenger_profile_v3", // one-time install/upgrade profile marker, never imported
         "instance_id", // this install's identity
         "requested_permissions", // what this phone was already asked for

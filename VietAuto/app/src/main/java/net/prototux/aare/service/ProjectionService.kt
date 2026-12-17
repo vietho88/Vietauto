@@ -90,6 +90,7 @@ class ProjectionService : Service() {
         val running: Boolean = false,
         val connected: Boolean = false,
         val status: String = "Not connected",
+        val findingCar: Boolean = false,
         val headUnit: String = "",
         val video: String = "",
         val transport: String = "",
@@ -304,7 +305,7 @@ class ProjectionService : Service() {
         }
         lastWirelessAddress = address
         log("wireless: connecting to $address")
-        _state.update { it.copy(status = getString(R.string.notif_status_connecting_wirelessly)) }
+        _state.update { it.copy(findingCar = true, lastError = null, status = getString(R.string.notif_status_connecting_wirelessly)) }
         wirelessJob = scope.launch {
             // Right after the Bluetooth link comes up some cars accept the connection but don't
             // start Android Auto yet (the Mach-E hangs up after a few silent seconds, #74); a
@@ -347,7 +348,7 @@ class ProjectionService : Service() {
                         is WirelessRetry.Step.GiveUp -> {
                             // The VPN case has its own words: the raw reason (a refused bind) says nothing to the driver.
                             val why = if (step.vpnBlocked) getString(R.string.wireless_error_vpn_blocks_car_wifi) else e.message
-                            _state.update { it.copy(status = getString(R.string.notif_status_not_connected), lastError = why) }
+                            _state.update { it.copy(findingCar = false, status = getString(R.string.notif_status_not_connected), lastError = why) }
                             // No idle stop here, nor on the early returns above, for now: see "Service idle" in docs/decisions.md.
                             return@launch
                         }
@@ -443,7 +444,7 @@ class ProjectionService : Service() {
                 SupportLog.record(SupportEvent.WIRELESS_RETRY)
                 log("wireless: the link to the car dropped; reconnecting in ${wait / 1000} s ($attempt/${WirelessReconnect.ATTEMPTS})")
                 val status = getString(R.string.notif_status_reconnecting, attempt, WirelessReconnect.ATTEMPTS)
-                _state.update { it.copy(status = status) }
+                _state.update { it.copy(findingCar = true, status = status) }
                 updateNotification(status)
                 delay(wait)
                 if (session == null && !reconnectWanted(address, linkDropped = true)) { endReconnecting("the car went away or wireless was turned off"); return@launch }
@@ -481,7 +482,7 @@ class ProjectionService : Service() {
         if (!wasReconnecting) return
         why?.let { log("wireless: not reconnecting: $it") }
         if (session == null) {
-            _state.update { it.copy(status = getString(R.string.notif_status_not_connected)) }
+            _state.update { it.copy(findingCar = false, status = getString(R.string.notif_status_not_connected)) }
             updateNotification(getString(R.string.notif_status_not_connected))
             scheduleIdleStop()
         }
@@ -551,7 +552,11 @@ class ProjectionService : Service() {
         if (session != null) { log("wireless: already connected; unplug USB first to connect wirelessly"); scheduleIdleStop(); return }
         val connector = WirelessConnector(this, DiagAapLog)
         if (connector.missingPermissions().isNotEmpty()) { scheduleIdleStop(); return }
-        val device = runCatching { connector.findConnectedHeadUnits() }.getOrDefault(emptyList()).firstOrNull()
+        val known = KnownHeadUnits(this)
+        val candidates = runCatching { connector.findConnectedHeadUnits() }.getOrDefault(emptyList())
+        val device = preferredCar(candidates.map { it.address }, settings.wirelessHandshakes.keys) {
+            known.quirks(it).wireless != QuirkChoice.OFF
+        }?.let { address -> candidates.first { it.address == address } }
         if (device == null) {
             log("wireless: no Android Auto car connected over Bluetooth to probe")
             scheduleIdleStop()
@@ -571,7 +576,7 @@ class ProjectionService : Service() {
         if (wirelessJob?.isActive == true) {
             log("wireless: turned off, cancelling the connection")
             wirelessJob?.cancel()
-            if (session == null) _state.update { it.copy(status = getString(R.string.notif_status_not_connected)) }
+            if (session == null) _state.update { it.copy(findingCar = false, status = getString(R.string.notif_status_not_connected)) }
             scheduleIdleStop()
         }
         val s = session?.takeIf { sessionInfo?.kind?.endedByWirelessOff == true } ?: return
@@ -712,7 +717,7 @@ class ProjectionService : Service() {
             listener = sessionListener, mirror = mirror, echoHeadUnitVersion = wirelessHandshake == WirelessHandshake.ADAPTER,
         )
         session = s
-        _state.update { it.copy(connected = true, transport = transport.name, certificate = cert.name, lastError = null) }
+        _state.update { it.copy(connected = true, findingCar = false, headUnit = "", video = "", transport = transport.name, certificate = cert.name, lastError = null) }
         s.start()
         startLocationBridge()
     }
@@ -738,6 +743,7 @@ class ProjectionService : Service() {
 
     private val sessionListener = object : CarSession.Listener {
         override fun onStatus(session: CarSession, status: String) {
+            if (destroyed || this@ProjectionService.session !== session) return
             log(status)
             // The wireless handshake got this far: start with it next time (Wireless compatibility: Auto).
             sessionHandshake?.takeIf { session.reachedServiceDiscovery && this@ProjectionService.session === session }?.let { (address, handshake) ->
@@ -816,7 +822,7 @@ class ProjectionService : Service() {
             }
             pinRefusal?.let { log("head unit ${ProtocolTrace.peer(it.peerKey)} showed certificate SHA-256 ${it.fingerprint}") }
             log("disconnected: $why")
-            _state.update { it.copy(connected = false, status = getString(R.string.notif_status_not_connected), video = "", lastError = why.takeIf { r -> "stopped" !in r && "ended" !in r },
+            _state.update { it.copy(connected = false, findingCar = false, status = getString(R.string.notif_status_not_connected), video = "", lastError = why.takeIf { r -> !userEnded && "stopped" !in r && "ended" !in r },
                 // A later attempt that fails otherwise (USB retries every few seconds) keeps the Trust button.
                 pendingTrust = pinRefusal ?: it.pendingTrust) }
             updateNotification(getString(R.string.notif_status_not_connected))
@@ -1109,6 +1115,10 @@ class ProjectionService : Service() {
         userEnded = true
         endReconnecting(null)
         wirelessJob?.cancel()
+        if (session == null) {
+            _state.update { it.copy(findingCar = false, status = getString(R.string.notif_status_not_connected), lastError = null) }
+            scheduleIdleStop()
+        }
         if (session != null) log(if (projection != null) "disconnected by the user; keeping the screen-capture consent" else "disconnected by the user")
         session?.stop()
     }

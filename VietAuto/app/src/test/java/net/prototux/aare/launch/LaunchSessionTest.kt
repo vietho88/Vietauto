@@ -142,6 +142,40 @@ class LaunchSessionTest {
     }
 
     @Test
+    fun removalIsScopedToCurrentPaneAndIgnoredAfterRelease() {
+        val a = Screen("a")
+        val b = Screen("b")
+        a.show()
+        b.helper.startResult = 8
+        b.show()
+        a.session.onDisplayChanged(7)
+        a.session.onDisplayRemoved(8)
+        assertEquals(0, a.died)
+        a.session.onDisplayRemoved(7)
+        a.session.onDisplayRemoved(7)
+        b.session.onDisplayRemoved(7)
+        assertEquals(1, a.died)
+        assertEquals(0, b.died)
+        b.session.release()
+        b.session.onDisplayRemoved(8)
+        assertEquals(0, b.died)
+        a.session.release()
+    }
+
+    @Test
+    fun replacingOurOwnDisplayDoesNotReportDeath() {
+        val a = Screen("a")
+        a.show()
+        a.helper.startResult = 9
+        a.helper.duringStart = { a.session.onDisplayRemoved(7) }
+        a.show()
+        assertEquals(0, a.died)
+        a.session.onDisplayRemoved(9)
+        assertEquals(1, a.died)
+        a.session.release()
+    }
+
+    @Test
     fun callsAreMadeInTheOrderAsked() {
         val a = Screen("a")
         a.show()

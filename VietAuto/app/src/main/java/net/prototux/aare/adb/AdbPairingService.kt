@@ -29,7 +29,11 @@ class AdbPairingService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) { stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == STOP) {
+            if (automaticDiscovery) AdbBridge.pause(this, true)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (Build.VERSION.SDK_INT < 30) { stopSelf(); return START_NOT_STICKY }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Ghép đôi ADB VietAuto", NotificationManager.IMPORTANCE_HIGH))
@@ -104,7 +108,14 @@ class AdbPairingService : Service() {
                 val port = connectPort
                 if (port !in 1..65535) return@launch
                 status("Đang kết nối cầu nối ADB…")
-                val ok = withContext(Dispatchers.IO) { runCatching { AdbBridge.connect(this@AdbPairingService, port.toString()) }.getOrDefault(false) }
+                val automatic = automaticDiscovery
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        AdbBridge.connect(this@AdbPairingService, port.toString()) {
+                            isActive && (!automatic || !AdbBridge.paused(this@AdbPairingService))
+                        }
+                    }.getOrDefault(false)
+                }
                 if (ok) {
                     net.prototux.aare.privileged.Privileged.refresh(this@AdbPairingService)
                     mutableMessage.value = ""

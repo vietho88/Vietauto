@@ -52,6 +52,7 @@ internal fun WorkspaceCarPicker(
     loading: Boolean,
     error: Boolean,
     retry: () -> Unit,
+    reopen: (() -> Unit)? = null,
 ) {
     var query by remember(slot) { mutableStateOf("") }
     var editing by remember(slot) { mutableStateOf(false) }
@@ -97,6 +98,7 @@ internal fun WorkspaceCarPicker(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (query.isBlank()) {
+                    if (reopen != null) item { PickerTile("Mở lại ô", onClick = reopen) }
                     item { PickerTile(stringResource(R.string.workspace_dashboard)) { onPick(WorkspaceConfig.DASHBOARD) } }
                     item { PickerTile(stringResource(R.string.workspace_empty)) { onPick(null) } }
                 }
