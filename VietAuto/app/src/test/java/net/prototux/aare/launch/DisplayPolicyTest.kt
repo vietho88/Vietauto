@@ -1,6 +1,18 @@
 package net.prototux.aare.launch
 
 class DisplayPolicyTest {
+    @org.junit.Test fun wakeOnlyVerifiedIndependentScreen() {
+        check(canWakePane(8, 3, 0, true, true, true))
+        check(!canWakePane(0, 3, 0, true, true, true))
+        check(!canWakePane(8, 3, 3, true, true, true))
+        check(!canWakePane(8, null, 0, true, true, true))
+        check(!canWakePane(8, 3, null, true, true, true))
+        check(!canWakePane(8, 0, 1, true, true, true))
+        check(!canWakePane(8, 3, 0, false, true, true))
+        check(!canWakePane(8, 3, 0, true, false, true))
+        check(!canWakePane(8, 3, 0, true, true, false))
+    }
+
     @org.junit.Test fun recoverOnlyAnOptedInStalledOutputOnce() {
         check(shouldRetryDisplay(true,true,true,false,true))
         check(shouldRetryDisplay(true,true,true,true,false))

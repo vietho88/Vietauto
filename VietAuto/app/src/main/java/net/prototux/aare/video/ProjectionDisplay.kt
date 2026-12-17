@@ -80,6 +80,8 @@ class ProjectionDisplay(
         }
     }
 
+    internal fun checkDarkDisplay() { phoneDisplayBreadcrumbs?.checkDarkDisplay() }
+
     /** Stops an unfinished diagnostic interval if the head unit took back its screen. Main thread. */
     fun cancelPhoneFrameSample() {
         phoneDisplayBreadcrumbs?.cancelFrameSample()

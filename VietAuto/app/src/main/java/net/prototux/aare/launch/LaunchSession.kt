@@ -6,6 +6,8 @@ import android.os.Looper
 import android.view.Surface
 import java.util.concurrent.Executor
 import net.prototux.aare.DiagLog
+import net.prototux.aare.diagnostics.ProjectionOffSample
+import net.prototux.aare.diagnostics.describeDarkStream
 
 /**
  * What a [LaunchSession] asks of a launched app's helper: [AppLauncher], or a fake in tests. Every
@@ -251,23 +253,24 @@ internal class LaunchSession(
         private val readings = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
         val lastSleep: kotlinx.coroutines.flow.StateFlow<List<String>> = readings
         private val epoch = java.util.concurrent.atomic.AtomicLong()
-        fun cancelSleepCheck() { epoch.incrementAndGet() }
+        fun beginSleepCheck() = epoch.incrementAndGet()
+        fun cancelSleepCheck(token: Long) { epoch.compareAndSet(token, token + 1) }
 
-        suspend fun checkSleep() {
-            val token = epoch.incrementAndGet()
-            val panes = live.filter { it.connected && it.packageName.isNotEmpty() }
-            readings.value = emptyList()
+        suspend fun checkSleep(token: Long, phone: () -> String, progress: () -> ProjectionOffSample?) {
             kotlinx.coroutines.delay(800)
+            val panes = live.filter { it.connected && it.packageName.isNotEmpty() }
+            val baseline = progress() ?: return
+            val started = android.os.SystemClock.elapsedRealtime()
             val initial = panes.map { it.frameCount.get() }
             val rows = MutableList(panes.size) { "Ô ${it + 1} · đang đo" }
             val handler = Handler(Looper.getMainLooper())
             for (pass in 1..2) {
                 kotlinx.coroutines.delay(if (pass == 1) 700L else 3500L)
                 if (epoch.get() != token) return
-                if (pass == 2) {
-                    rows.indices.forEach { rows[it] = "Ô ${it + 1} · chưa nhận phản hồi cuối" }
-                    readings.value = rows.toList()
-                }
+                val now = progress() ?: return
+                val stream = "Điện thoại · ${phone()}\n" + describeDarkStream(baseline, now, android.os.SystemClock.elapsedRealtime() - started)
+                if (pass == 2) rows.indices.forEach { rows[it] = "Ô ${it + 1} · chưa nhận phản hồi cuối" }
+                readings.value = listOf(stream) + rows
                 panes.forEachIndexed { i, pane ->
                     val frames = pane.frameCount.get() - initial[i]
                     pane.post(HelperCall.Step {
@@ -276,7 +279,7 @@ internal class LaunchSession(
                             handler.post {
                                 if (epoch.get() == token) {
                                     rows[i] = "${pane.packageName} · $frames khung hình\n$info"
-                                    readings.value = rows.toList()
+                                    readings.value = listOf(stream) + rows
                                 }
                             }
                         }

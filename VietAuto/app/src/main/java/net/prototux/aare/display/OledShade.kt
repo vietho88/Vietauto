@@ -51,11 +51,9 @@ object OledShade {
         val receiver = object : android.content.BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 recovery?.cancel()
-                net.prototux.aare.launch.LaunchSession.cancelSleepCheck()
                 if (intent.action == Intent.ACTION_SCREEN_OFF) {
                     session?.cancel()
                     hide(app)
-                    if (connected) recovery = scope.launch { net.prototux.aare.launch.LaunchSession.checkSleep() }
                     return
                 }
                 if (!connected) return
@@ -80,7 +78,6 @@ object OledShade {
         scope.launch {
             ProjectionService.state.map { it.connected }.distinctUntilChanged().collect {
                 recovery?.cancel()
-                net.prototux.aare.launch.LaunchSession.cancelSleepCheck()
                 connected = it
                 session?.cancel(); hide(app)
                 if (it && enabled(app)) schedule(app)
@@ -136,11 +133,11 @@ fun OledShadeSettings() {
                 settings.standaloneKeepScreenAwake = it
             })
         }
-        Text("Thử nghiệm · Mở lại các ô sau khi đổi. Có thể tăng hao pin và để nội dung ứng dụng hiện trên xe khi điện thoại khóa. Android có thể tạm dừng hình.")
+        Text("Thử nghiệm · Mở lại các ô sau khi đổi. Nếu xác nhận được nhóm riêng, VietAuto sẽ thử bật lại ô bị ngủ khi tắt màn hình. Có thể tăng hao pin và để nội dung ứng dụng hiện trên xe khi điện thoại khóa. Android có thể tạm dừng hình.")
         if (reports.isNotEmpty()) {
             Text("Lần tắt màn hình gần nhất", style = MaterialTheme.typography.titleMedium)
             reports.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
-            Text("Đo trong khoảng 5 giây đầu. Hình tĩnh có thể không tạo khung mới. Số khung không xác nhận nội dung hình.", style = MaterialTheme.typography.bodySmall)
+            Text("Đo khoảng 4 giây sau khi màn hình tắt hoặc vào Doze. Dòng đầu là luồng chung gửi tới xe, bên dưới là từng ô. Hình tĩnh có thể không tạo khung mới. Số khung không xác nhận nội dung hình.", style = MaterialTheme.typography.bodySmall)
         }
         HorizontalDivider()
         Row { Text("AMOLED · Giữ hình trên xe", Modifier.weight(1f)); Switch(enabled, onCheckedChange = {

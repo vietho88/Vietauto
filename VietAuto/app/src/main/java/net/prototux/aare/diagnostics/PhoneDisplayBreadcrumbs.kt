@@ -3,6 +3,11 @@ package net.prototux.aare.diagnostics
 import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.view.Display
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import net.prototux.aare.launch.LaunchSession
 
 /** Logs only changes in the default display's reported state, never its ID or contents. */
 internal class PhoneDisplayPowerLog(private val record: (SupportEvent) -> Unit) {
@@ -31,6 +36,34 @@ internal class PhoneDisplayBreadcrumbs(
     private val onRealScreenOff: (() -> Unit)? = null,
 ) : DisplayManager.DisplayListener {
     private var registered = false
+    private var check: Job? = null
+    private var token = 0L
+    private var sampledOff = false
+    private fun endCheck() {
+        check?.cancel()
+        if (check != null) LaunchSession.cancelSleepCheck(token)
+        sampledOff = false
+        check = null
+    }
+
+    fun checkDarkDisplay() {
+        val progress = progressWhileFocused ?: return
+        val state = currentState()
+        if (!registered || isScreenOffOrSuspended(state) != true) {
+            endCheck()
+            return
+        }
+        if (check?.isCompleted == true && !sampledOff && state == Display.STATE_OFF) endCheck()
+        if (check != null || progress() == null) return
+        sampledOff = state == Display.STATE_OFF
+        token = LaunchSession.beginSleepCheck()
+        check = CoroutineScope(Dispatchers.Main.immediate).launch {
+            LaunchSession.checkSleep(token, { if (currentState() == Display.STATE_OFF) "Tắt" else "Doze" }) {
+                if (registered && isScreenOffOrSuspended(currentState()) == true) progress() else null
+            }
+        }
+    }
+
     private val log = PhoneDisplayPowerLog { SupportLog.record(it) }
     private val frameWindow = ProjectionOffFrameWindow()
     private val trialEdge = onRealScreenOff?.let { PhoneOffEdge() }
@@ -56,6 +89,7 @@ internal class PhoneDisplayBreadcrumbs(
     }
 
     fun cancelFrameSample() {
+        endCheck()
         main.removeCallbacks(finishFrameSample)
         frameWindow.cancel()
     }
@@ -68,6 +102,7 @@ internal class PhoneDisplayBreadcrumbs(
         // Read actual display state, not isInteractive()/ACTION_SCREEN_OFF (e.g. always-on display).
         val state = currentState()
         log.sample(state)
+        checkDarkDisplay()
         val progress = progressWhileFocused
         if (progress != null) {
             val off = isScreenOffOrSuspended(state)

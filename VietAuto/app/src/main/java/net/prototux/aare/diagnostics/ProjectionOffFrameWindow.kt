@@ -56,3 +56,11 @@ internal class ProjectionOffFrameWindow {
         )
     }
 }
+
+internal fun describeDarkStream(start: ProjectionOffSample, end: ProjectionOffSample, ms: Long): String {
+    if (end.generation != start.generation || ms <= 0 || end.encoded < start.encoded ||
+        end.writes < start.writes || end.acks < start.acks) return "Luồng hình đã thay đổi"
+    val frames = end.encoded - start.encoded
+    val ack = if (end.ackless) "không dùng ACK" else "${end.acks - start.acks} ACK"
+    return "Toàn màn hình xe · $frames khung (${frames * 1000 / ms} fps) · ${end.writes - start.writes} lượt gửi · $ack"
+}

@@ -717,7 +717,7 @@ class CarSession(
             DiagLog.add("video focus: ${if (projected) "projected" else "native"}")
             main.post {
                 if (projected) logNextKeyFrame = true
-                if (!projected) display?.cancelPhoneFrameSample()
+                if (!projected) display?.cancelPhoneFrameSample() else display?.checkDarkDisplay()
                 encoder?.setSuspended(!projected)
                 // The encoder was paused while the car showed its own screen: time the stall check from here.
                 videoWatch.frameAt(SystemClock.elapsedRealtime())

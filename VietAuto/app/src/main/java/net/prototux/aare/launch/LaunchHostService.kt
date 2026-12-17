@@ -2,10 +2,9 @@ package net.prototux.aare.launch
 
 import android.annotation.SuppressLint
 import android.app.ActivityOptions
-import android.content.BroadcastReceiver
+import android.view.Display
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
 import android.net.Uri
@@ -53,6 +52,7 @@ class LaunchHostService : ILaunchHost.Stub {
     @Volatile private var droppedLogged = false
     @Volatile private var keyboardInCar = false
     private var separateGroup = false
+    private var lastAttempt = ""
     private var keepRequested = false
     @Volatile private var displayWakeLock: PowerManager.WakeLock? = null
 
@@ -74,7 +74,7 @@ class LaunchHostService : ILaunchHost.Stub {
         return super.onTransact(code, data, reply, flags)
     }
 
-    override fun start(
+    @Synchronized override fun start(
         surface: Surface,
         width: Int,
         height: Int,
@@ -85,7 +85,7 @@ class LaunchHostService : ILaunchHost.Stub {
         stop()
         val ctx = callerContext() ?: return LaunchCode.NO_DISPLAY
         if (!mayLaunch(ctx, packageName)) return LaunchCode.NO_DISPLAY
-        val vd = createDisplay(ctx, surface, width, height, dpi) ?: return LaunchCode.NO_DISPLAY
+        val vd = createDisplay(ctx, surface, width, height, dpi, keepDisplayAwake) ?: return LaunchCode.NO_DISPLAY
         shown(vd, width, height)
         keyboard(displayId, keyboardInCar)
         keepRequested = keepDisplayAwake && separateGroup
@@ -115,24 +115,57 @@ class LaunchHostService : ILaunchHost.Stub {
         return displayId
     }
 
+    // A requested group can be ignored by the vendor. Never infer isolation from creation flags.
+    private fun groupOf(d: Display): Int? = runCatching {
+        val type = Class.forName("android.view.DisplayInfo")
+        val info = type.getConstructor().newInstance()
+        check(Display::class.java.getMethod("getDisplayInfo", type).invoke(d, info) == true)
+        type.getField("displayGroupId").getInt(info)
+    }.getOrNull()
+
+    private fun groupInteractive(pm: PowerManager, id: Int): Boolean? = runCatching {
+        PowerManager::class.java.getMethod("isInteractive", Int::class.javaPrimitiveType)
+            .invoke(pm, id) as Boolean
+    }.getOrNull()
+
+    // Only the display-specific overload. A generic wake or power key would affect the handset.
+    private fun requestPaneWake(pm: PowerManager, id: Int): String = runCatching {
+        PowerManager::class.java.getMethod("wakeUp", Long::class.javaPrimitiveType, Int::class.javaPrimitiveType,
+            String::class.java, Int::class.javaPrimitiveType)
+            .invoke(pm, android.os.SystemClock.uptimeMillis(), 2, "VietAuto:pane", id)
+        "đã yêu cầu bật riêng ô"
+    }.getOrElse { "không bật được ô (${(it.cause ?: it).javaClass.simpleName})" }
+
     @Synchronized override fun inspectOutput(retry: Boolean): String {
         val vd = display ?: return "Ô đã đóng"
         val d = vd.display
         val valid = d.isValid && vd.surface?.isValid == true
-        val on = d.state == android.view.Display.STATE_ON
+        val ctx = callerContext()
+        val pm = ctx?.getSystemService(PowerManager::class.java)
+        val group = groupOf(d)
+        val phoneGroup = ctx?.let { displayManager(it)?.getDisplay(Display.DEFAULT_DISPLAY) }?.let(::groupOf)
+        val on = d.state == Display.STATE_ON
+        val interactive = pm?.let { groupInteractive(it, displayId) }
         fun held() = displayWakeLock?.isHeld == true
-        if (shouldRetryDisplay(retry, keepRequested, valid, on, held())) {
-            if (!held()) callerContext()?.let { enableKeepAwakeFallback(it, displayId) }
-            if (!on && held()) refreshOutput()
+        if (retry) lastAttempt = ""
+        if (shouldRetryDisplay(retry, keepRequested, valid, on && interactive != false, held())) {
+            if (!held() && ctx != null) enableKeepAwakeFallback(ctx, displayId)
+            val asleep = interactive == false || (!on && interactive == null && d.state != Display.STATE_UNKNOWN)
+            if (pm != null && d.displayId == displayId &&
+                canWakePane(displayId, group, phoneGroup, keepRequested, valid, asleep)) {
+                lastAttempt = requestPaneWake(pm, displayId)
+            } else if (asleep) lastAttempt = "chưa xác nhận nhóm riêng"
+            if (!on && held() && !asleep) refreshOutput()
         }
-        val mode = if (separateGroup) "yêu cầu nhóm riêng" else "nhóm mặc định"
+        val mode = "nhóm ${group ?: "?"} · điện thoại ${phoneGroup ?: "?"}"
         val power = when {
             !valid -> "mất bề mặt"
             on -> "đang bật"
             else -> "chưa bật"
         }
         val wake = if (held()) "đang giữ thức" else "không giữ thức"
-        return "Màn $displayId · $mode · $power · $wake"
+        return "Màn $displayId · $mode · $power · $wake" +
+            (if (lastAttempt.isEmpty()) "" else " · $lastAttempt")
     }
 
     @Synchronized override fun refreshOutput() {
@@ -239,6 +272,7 @@ class LaunchHostService : ILaunchHost.Stub {
         displayWakeLock = null
         keepRequested = false
         separateGroup = false
+        lastAttempt = ""
         display?.let { focusPhone(displayId); runCatching { it.release() } }
         display = null
         displayId = -1
@@ -285,11 +319,15 @@ class LaunchHostService : ILaunchHost.Stub {
 
     }
 
-    private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int): VirtualDisplay? {
+    private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int, independent: Boolean = false): VirtualDisplay? {
         val dm = displayManager(ctx) ?: return null
         // Preferred flags for hosting a foreign app interactively; fall back to the plain public ones
         // if the framework rejects the hidden bits for this uid/version.
-        for (flags in intArrayOf(FULL_FLAGS, FULL_FLAGS and FLAG_ALWAYS_UNLOCKED.inv(), FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY)) {
+        val profiles = intArrayOf(FULL_FLAGS, FULL_FLAGS and FLAG_ALWAYS_UNLOCKED.inv(),
+            FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY)
+        val attempts = if (independent && Build.VERSION.SDK_INT >= 34)
+            intArrayOf(FULL_FLAGS or FLAG_OWN_FOCUS) + profiles else profiles
+        for (flags in attempts) {
             val vd = runCatching { dm.createVirtualDisplay("VietAuto app", w, h, dpi.coerceAtLeast(120), surface, flags) }
                 .onFailure { Log.w(TAG, "createVirtualDisplay(flags=$flags) failed: ${it.message}") }
                 .getOrNull()
@@ -499,7 +537,7 @@ class LaunchHostService : ILaunchHost.Stub {
                 "Landroid/app/ActivityThread;", "Landroid/app/ActivityManager;", "Landroid/app/IActivityManager", "Landroid/app/IApplicationThread;",
                 "Landroid/app/ProfilerInfo;", "Landroid/hardware/input/InputManager;", "Landroid/hardware/input/InputManagerGlobal;",
                 "Landroid/hardware/display/DisplayManager;", "Landroid/os/PowerManager;",
-                "Landroid/view/MotionEvent;", "Landroid/view/KeyEvent;",
+                "Landroid/view/Display;", "Landroid/view/DisplayInfo;", "Landroid/view/MotionEvent;", "Landroid/view/KeyEvent;",
                 "Landroid/os/ServiceManager;", "Landroid/view/IWindowManager", "Landroid/app/ActivityTaskManager", "Landroid/app/IActivityTaskManager", "Landroid/app/TaskInfo;",
             )
         }
@@ -520,6 +558,7 @@ class LaunchHostService : ILaunchHost.Stub {
         const val FLAG_OWN_CONTENT_ONLY = 1 shl 3 // without it an empty public display mirrors the phone's screen
         const val FLAG_TRUSTED = 1 shl 10 // hidden, API 29+
         const val FLAG_OWN_DISPLAY_GROUP = 1 shl 11 // hidden, API 31+
+        const val FLAG_OWN_FOCUS = 1 shl 14
         const val FLAG_ALWAYS_UNLOCKED = 1 shl 12 // hidden, API 30+
         const val FULL_FLAGS = FLAG_PUBLIC or FLAG_PRESENTATION or FLAG_OWN_CONTENT_ONLY or FLAG_TRUSTED or FLAG_OWN_DISPLAY_GROUP or FLAG_ALWAYS_UNLOCKED
     }
