@@ -121,6 +121,24 @@ object DebugAutomation {
         check(AndroidSettings.Global.putInt(context.contentResolver, key, value)) { "Hệ thống từ chối thay đổi $key" }
     }
 
+    // A user-initiated reset only. Never turn on a previously disabled wireless debugger.
+    suspend fun restartWireless(context: Context) = changes.withLock {
+        val app = context.applicationContext
+        val key = "adb_wifi_enabled"
+        check(hasPermission(app))
+        check(AndroidSettings.Global.getInt(app.contentResolver, key, 0) == 1)
+        app.stopService(Intent(app, net.prototux.aare.adb.AdbPairingService::class.java))
+        try {
+            write(app, key, 0)
+            delay(1200)
+        } finally {
+            // Leaving the settings screen during the delay must not leave debugging off.
+            write(app, key, 1)
+            refresh(app)
+        }
+        delay(900)
+    }
+
     suspend fun setHidden(context: Context, hidden: Boolean) {
         changes.lock()
         val p = DebugPreferences(context)

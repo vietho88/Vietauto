@@ -1,6 +1,7 @@
 package net.prototux.aare.adb
 
 import android.content.Intent
+import net.prototux.aare.debugcontrol.DebugAutomation
 import android.provider.Settings
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -33,6 +34,7 @@ internal fun AdbSetup(guided: Boolean = false, shortcut: Boolean = false) {
     var busy by remember { mutableStateOf(false) }
     var manual by remember { mutableStateOf(false) }
     var connectOnly by remember { mutableStateOf(false) }
+    var restartWifi by remember { mutableStateOf(false) }
     val discoveryMessage by AdbPairingService.message.collectAsState()
     fun beginDiscovery() {
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
@@ -41,14 +43,18 @@ internal fun AdbSetup(guided: Boolean = false, shortcut: Boolean = false) {
             return
         }
         val reconnect = connectOnly
+        val reset = reconnect && restartWifi
+        restartWifi = false
         busy = true
         message = ""
         scope.launch {
             try {
+                if (reset) DebugAutomation.restartWireless(context)
                 if (reconnect) withContext(Dispatchers.IO) { AdbBridge.prepareReconnect(context) }
                 AdbPairingService.begin(context, reconnect)
             } catch (_: Exception) {
-                message = "Chưa bắt đầu được. Kiểm tra quyền thông báo và mạng cục bộ rồi thử lại."
+                message = if (reset) "Không khởi động lại được. Hãy kiểm tra Gỡ lỗi không dây trong Cài đặt điện thoại."
+                    else "Chưa bắt đầu được. Kiểm tra quyền thông báo và mạng cục bộ rồi thử lại."
             } finally { busy = false }
         }
     }
@@ -56,7 +62,8 @@ internal fun AdbSetup(guided: Boolean = false, shortcut: Boolean = false) {
         if (grants.values.all { it }) beginDiscovery()
         else message = "Cần quyền thông báo và mạng lân cận để tìm ADB. Bạn có thể cấp lại trong Thông tin ứng dụng."
     }
-    fun startDiscovery(connect: Boolean) {
+    fun startDiscovery(connect: Boolean, reset: Boolean = false) {
+        restartWifi = reset
         if (Build.VERSION.SDK_INT < 30) { message = "Ghép đôi không dây cần Android 11 trở lên."; return }
         connectOnly = connect
         val needed = buildList {
@@ -68,12 +75,36 @@ internal fun AdbSetup(guided: Boolean = false, shortcut: Boolean = false) {
     val working = busy || state.phase == AdbPhase.PAIRING || state.phase == AdbPhase.CONNECTING
     var confirmReconnect by remember { mutableStateOf(false) }
     fun reconnect() {
-        if (state.phase == AdbPhase.CONNECTED) confirmReconnect = true else startDiscovery(true)
+        confirmReconnect = true
     }
     if (confirmReconnect) AlertDialog(
         onDismissRequest = { confirmReconnect = false },
         title = { Text("Kết nối lại ADB?") },
-        text = { Text("VietAuto sẽ giữ khóa ghép đôi và tìm lại cổng. Âm thanh và ứng dụng trên xe có thể tạm dừng.") },
+        text = {
+            val debug by DebugAutomation.state.collectAsState()
+            LaunchedEffect(Unit) { DebugAutomation.refresh(context) }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Kết nối lại sẽ giữ khóa ghép đôi và tìm lại cổng. Âm thanh và các ô trên xe có thể tạm dừng.")
+                HorizontalDivider()
+                Text("Đổi Wi-Fi nhưng chưa có cổng?", style = MaterialTheme.typography.titleSmall)
+                if (debug.permission && debug.wifiAdb) {
+                    Text("VietAuto sẽ tắt rồi bật lại gỡ lỗi Wi-Fi. Các phiên ADB không dây khác sẽ ngắt. Chỉ xác nhận mạng bạn tin dùng khi Android hỏi.")
+                    OutlinedButton(onClick = {
+                        confirmReconnect = false
+                        startDiscovery(true, reset = true)
+                    }) { Text("Khởi động lại gỡ lỗi Wi-Fi và kết nối") }
+                } else {
+                    Text(if (!debug.permission)
+                        "Để dùng nút khởi động lại, khi ADB còn hoạt động hãy vào Cài đặt → Gỡ lỗi & cầu nối → Cấp quyền qua ADB."
+                        else "Gỡ lỗi Wi-Fi đang tắt. Bật lại trên điện thoại rồi thử lại.")
+                    TextButton(onClick = {
+                        confirmReconnect = false
+                        runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
+                            .onFailure { message = "Hãy mở Tùy chọn nhà phát triển trên điện thoại." }
+                    }) { Text("Mở Tùy chọn nhà phát triển") }
+                }
+            }
+        },
         confirmButton = { TextButton(onClick = {
             confirmReconnect = false
             startDiscovery(true)
