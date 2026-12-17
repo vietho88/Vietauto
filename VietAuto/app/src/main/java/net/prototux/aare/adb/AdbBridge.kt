@@ -121,6 +121,14 @@ internal object AdbBridge {
             runCatching { AdbPairingService.begin(app, connectOnly = true, automatic = true) }
     }
 
+    @Synchronized fun prepareReconnect(context: Context) {
+        checks?.cancel()
+        AdbClient.discard()
+        mutable.value = mutable.value.disconnected()
+        pause(context, false)
+        net.prototux.aare.privileged.Privileged.refresh(context.applicationContext)
+    }
+
     @Synchronized fun disconnect(context: Context) {
         pause(context, true)
         context.stopService(android.content.Intent(context, AdbPairingService::class.java))

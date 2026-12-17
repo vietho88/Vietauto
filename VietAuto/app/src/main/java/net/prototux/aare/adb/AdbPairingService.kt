@@ -51,7 +51,7 @@ class AdbPairingService : Service() {
             deadline?.cancel()
             deadline = scope.launch {
                 delay(if (automatic) 30_000L else 300_000L)
-                status("Chưa tìm thấy ADB. Kiểm tra gỡ lỗi Wi-Fi rồi chọn Tìm và kết nối lại.")
+                status("Chưa tìm thấy ADB. Kiểm tra gỡ lỗi Wi-Fi rồi chọn Kết nối lại ADB.")
                 stopSelf()
             }
             if (connectDiscovery == null) {
@@ -111,7 +111,7 @@ class AdbPairingService : Service() {
                 }
                 delay(2000)
             }
-            status("Chưa kết nối được. Bấm Tìm và kết nối lại, hoặc ghép đôi lại nếu điện thoại đã quên VietAuto.")
+            status("Chưa kết nối được. Bấm Kết nối lại ADB, hoặc ghép đôi lại nếu điện thoại đã quên VietAuto.")
             stopSelf()
         }
     }

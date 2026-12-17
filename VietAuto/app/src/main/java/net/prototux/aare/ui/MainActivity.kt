@@ -414,6 +414,7 @@ private fun Home() {
                         when (tab) {
                             PhoneTab.HOME -> {
                                 item { Header() }
+                                item { net.prototux.aare.adb.AdbSetup(shortcut = true) }
                                 item { FirstConnection(state, refresh, { refresh++ }) { page = it } }
                                 item { StatusCard(state) { page = Page.WORKSPACE } }
                                 item {

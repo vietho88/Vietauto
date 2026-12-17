@@ -1,6 +1,5 @@
 package net.prototux.aare.launch
 
-import android.companion.CompanionDeviceManager
 import android.companion.virtual.VirtualDeviceManager
 import android.content.Context
 import android.hardware.display.VirtualDisplay
@@ -18,25 +17,21 @@ internal object StreamingPane {
     private const val PROFILE = "android.app.role.COMPANION_DEVICE_APP_STREAMING"
     private val direct = Executor { it.run() }
 
-    // Locally administered identifier for the VietAuto streaming endpoint, not the car's MAC.
-    private const val ENDPOINT = "02:56:49:45:54:06"
-
-    private fun association(context: Context): Int {
-        val manager = checkNotNull(context.getSystemService(CompanionDeviceManager::class.java))
-        fun find() = manager.myAssociations.firstOrNull {
-            it.deviceMacAddress?.toString().equals(ENDPOINT, ignoreCase = true)
+    private fun association(): Int {
+        check(android.os.Build.VERSION.SDK_INT >= 37)
+        val user = android.os.Process.myUid() / 100000
+        fun find(): Int? {
+            val list = net.prototux.aare.privileged.runFixed(
+                listOf("/system/bin/cmd", "companiondevice", "list", user.toString()), 2500, 262144)
+            check(list.ok && list.output.length < 262140) { "Incomplete streaming association list" }
+            return streamingAssociationId(list.output, user)
         }
-        val info = find() ?: run {
-            check(android.os.Build.VERSION.SDK_INT >= 37) { "Missing VietAuto endpoint" }
-            val user = android.os.Process.myUid() / 100000
-            val result = net.prototux.aare.privileged.runFixed(listOf(
-                "/system/bin/cmd", "companiondevice", "associate", user.toString(),
-                "com.android.shell", ENDPOINT, PROFILE, "true"), 2000)
-            check(result.ok) { "Streaming association: ${result.outcome}" }
-            checkNotNull(find()) { "VietAuto endpoint unavailable" }
-        }
-        check(info.isSelfManaged && info.deviceProfile == PROFILE)
-        return info.id
+        find()?.let { return it }
+        val result = net.prototux.aare.privileged.runFixed(listOf(
+            "/system/bin/cmd", "companiondevice", "associate", user.toString(),
+            "com.android.shell", STREAMING_ENDPOINT, PROFILE, "true"), 2000)
+        check(result.ok) { "Streaming association: ${result.outcome}" }
+        return checkNotNull(find()) { "VietAuto endpoint unavailable" }
     }
 
     // Bind the manager to the helper's own attribution context on Android 17.
@@ -53,7 +48,7 @@ internal object StreamingPane {
 
     fun open(context: Context, surface: Surface, w: Int, h: Int, dpi: Int, flags: Int): Pair<VirtualDisplay, AutoCloseable>? =
         runCatching {
-            val associationId = association(context)
+            val associationId = association()
             val builder = Class.forName("android.companion.virtual.VirtualDeviceParams\$Builder")
             val params = builder.getConstructor().newInstance()
             builder.getMethod("setName", String::class.java).invoke(params, NAME)

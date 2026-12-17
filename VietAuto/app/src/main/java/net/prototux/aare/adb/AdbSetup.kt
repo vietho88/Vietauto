@@ -22,7 +22,7 @@ import android.os.Build
 import android.content.pm.PackageManager
 
 @Composable
-internal fun AdbSetup(guided: Boolean = false) {
+internal fun AdbSetup(guided: Boolean = false, shortcut: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by AdbBridge.state.collectAsState()
@@ -40,8 +40,17 @@ internal fun AdbSetup(guided: Boolean = false) {
             context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
             return
         }
-        runCatching { AdbPairingService.begin(context, connectOnly) }
-            .onFailure { message = "Chưa bắt đầu được. Kiểm tra quyền thông báo và mạng cục bộ rồi thử lại." }
+        val reconnect = connectOnly
+        busy = true
+        message = ""
+        scope.launch {
+            try {
+                if (reconnect) withContext(Dispatchers.IO) { AdbBridge.prepareReconnect(context) }
+                AdbPairingService.begin(context, reconnect)
+            } catch (_: Exception) {
+                message = "Chưa bắt đầu được. Kiểm tra quyền thông báo và mạng cục bộ rồi thử lại."
+            } finally { busy = false }
+        }
     }
     val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { grants ->
         if (grants.values.all { it }) beginDiscovery()
@@ -55,6 +64,38 @@ internal fun AdbSetup(guided: Boolean = false) {
             if (Build.VERSION.SDK_INT >= 37) add(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }.filter { ContextCompat.checkSelfPermission(context, it) != PackageManager.PERMISSION_GRANTED }
         if (needed.isEmpty()) beginDiscovery() else permissionRequest.launch(needed.toTypedArray())
+    }
+    val working = busy || state.phase == AdbPhase.PAIRING || state.phase == AdbPhase.CONNECTING
+    var confirmReconnect by remember { mutableStateOf(false) }
+    fun reconnect() {
+        if (state.phase == AdbPhase.CONNECTED) confirmReconnect = true else startDiscovery(true)
+    }
+    if (confirmReconnect) AlertDialog(
+        onDismissRequest = { confirmReconnect = false },
+        title = { Text("Kết nối lại ADB?") },
+        text = { Text("VietAuto sẽ giữ khóa ghép đôi và tìm lại cổng. Âm thanh và ứng dụng trên xe có thể tạm dừng.") },
+        confirmButton = { TextButton(onClick = {
+            confirmReconnect = false
+            startDiscovery(true)
+        }) { Text("Kết nối lại") } },
+        dismissButton = { TextButton(onClick = { confirmReconnect = false }) { Text("Hủy") } }
+    )
+    if (shortcut) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(onClick = { reconnect() }, enabled = !working && Build.VERSION.SDK_INT >= 30,
+                modifier = Modifier.fillMaxWidth()) {
+                Text("Kết nối lại ADB")
+            }
+            val hint = when {
+                message.isNotBlank() -> message
+                working -> "Đang kết nối…"
+                discoveryMessage.isNotBlank() && !state.launcherReady -> discoveryMessage
+                state.phase == AdbPhase.UNPAIRED -> "Lần đầu sử dụng, hãy ghép đôi bên dưới."
+                else -> ""
+            }
+            if (hint.isNotBlank()) Text(hint, style = MaterialTheme.typography.bodySmall)
+        }
+        return
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!guided) Text("Cầu nối ADB của VietAuto", style = MaterialTheme.typography.titleLarge)
@@ -89,14 +130,12 @@ internal fun AdbSetup(guided: Boolean = false) {
         }
         if (guided) {
             val reconnect = state.phase == AdbPhase.PAIRED
-            val working = state.phase == AdbPhase.PAIRING || state.phase == AdbPhase.CONNECTING
             if (state.phase != AdbPhase.CONNECTED) {
                 Text(if (reconnect) "Bật Wi-Fi và Gỡ lỗi không dây để dùng lại khóa đã lưu."
                     else "Bật Wi-Fi và Gỡ lỗi không dây. Chọn Ghép nối thiết bị bằng mã, rồi nhập 6 số vào thông báo VietAuto.")
-                Button(onClick = { startDiscovery(reconnect) }, enabled = !working, modifier = Modifier.fillMaxWidth()) {
-                    Text(if (working) "Đang kết nối…" else if (reconnect) "Kết nối lại" else "Ghép đôi bằng thông báo")
+                if (!reconnect) Button(onClick = { startDiscovery(false) }, enabled = !working, modifier = Modifier.fillMaxWidth()) {
+                    Text(if (working) "Đang kết nối…" else "Ghép đôi bằng thông báo")
                 }
-                if (discoveryMessage.isNotEmpty()) Text(discoveryMessage)
                 if (message.isNotEmpty()) Text(message, color = MaterialTheme.colorScheme.error)
                 TextButton(onClick = {
                     runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
@@ -109,9 +148,9 @@ internal fun AdbSetup(guided: Boolean = false) {
                 Text("Ghép đôi ngay trên điện thoại", style = MaterialTheme.typography.titleMedium)
                 Text("1. Bấm Ghép đôi bằng thông báo.\n2. Mở Gỡ lỗi không dây → Ghép nối thiết bị bằng mã.\n3. Kéo thanh thông báo xuống, chọn Nhập mã ghép đôi của VietAuto và gửi mã 6 số. App tự tìm cổng và kết nối.")
                 Button(onClick = { startDiscovery(false) }, enabled = !busy) { Text("Ghép đôi bằng thông báo") }
-                OutlinedButton(onClick = { startDiscovery(true) }, enabled = !busy) { Text("Đã ghép đôi: Tìm và kết nối lại") }
+                OutlinedButton(onClick = { reconnect() }, enabled = !working) { Text("Kết nối lại ADB") }
                 if (discoveryMessage.isNotEmpty()) Text(discoveryMessage)
-                Text("Cần bật Wi-Fi và Gỡ lỗi không dây. Không cần máy tính, root hoặc cài Shizuku. Sau khởi động lại, bấm Tìm và kết nối lại khi Gỡ lỗi không dây đã bật.")
+                Text("Cần bật Wi-Fi và Gỡ lỗi không dây. Không cần máy tính, root hoặc cài Shizuku. Sau khởi động lại, bấm Kết nối lại ADB khi Gỡ lỗi không dây đã bật.")
             }
         }
         OutlinedButton(onClick = { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }) { Text("Mở Gỡ lỗi không dây trong Cài đặt") }

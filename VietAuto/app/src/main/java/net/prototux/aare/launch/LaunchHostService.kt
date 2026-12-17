@@ -328,7 +328,7 @@ class LaunchHostService : ILaunchHost.Stub {
 
     private fun createDisplay(ctx: Context, surface: Surface, w: Int, h: Int, dpi: Int, independent: Boolean = false): VirtualDisplay? {
         val dm = displayManager(ctx) ?: return null
-        if (independent && Build.VERSION.SDK_INT >= 34 && android.os.Process.myUid() == 2000) {
+        if (independent && Build.VERSION.SDK_INT >= 37 && android.os.Process.myUid() == 2000) {
             val flags = (FULL_FLAGS and FLAG_OWN_DISPLAY_GROUP.inv()) or FLAG_OWN_FOCUS or
                 FLAG_SUPPORTS_TOUCH or FLAG_DESTROY_CONTENT_ON_REMOVAL or FLAG_TOUCH_FEEDBACK_DISABLED
             val pane = StreamingPane.open(ctx, surface, w, h, dpi, flags)
