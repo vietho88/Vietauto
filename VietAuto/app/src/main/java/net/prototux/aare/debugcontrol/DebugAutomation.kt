@@ -72,7 +72,7 @@ object DebugAutomation {
                 write(context, AndroidSettings.Global.ADB_ENABLED, 1)
                 write(context, "adb_wifi_enabled", 1)
                 if (!net.prototux.aare.adb.AdbBridge.isConnected(context))
-                    net.prototux.aare.adb.AdbPairingService.begin(context, connectOnly = true)
+                    net.prototux.aare.adb.AdbBridge.resume(context)
             }.exceptionOrNull()?.let { "Chưa khôi phục đủ. Kiểm tra Wi-Fi và kết nối lại ADB ở Trang chủ. ${it.message}" }
             refresh(context)
         }

@@ -1,20 +1,15 @@
 package net.prototux.aare.launch
 
-import android.companion.AssociationInfo
-import android.companion.AssociationRequest
 import android.companion.CompanionDeviceManager
 import android.companion.virtual.VirtualDeviceManager
 import android.content.Context
-import android.content.IntentSender
 import android.hardware.display.VirtualDisplay
 import android.hardware.display.VirtualDisplayConfig
 import android.os.IBinder
 import android.util.Log
 import android.view.Surface
 import androidx.annotation.RequiresApi
-import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executor
-import java.util.concurrent.TimeUnit
 
 /** One shell-owned virtual device per active pane. Never borrow another app's association. */
 @RequiresApi(34)
@@ -23,29 +18,25 @@ internal object StreamingPane {
     private const val PROFILE = "android.app.role.COMPANION_DEVICE_APP_STREAMING"
     private val direct = Executor { it.run() }
 
+    // Locally administered identifier for the VietAuto streaming endpoint, not the car's MAC.
+    private const val ENDPOINT = "02:56:49:45:54:06"
+
     private fun association(context: Context): Int {
         val manager = checkNotNull(context.getSystemService(CompanionDeviceManager::class.java))
-        fun ours(info: AssociationInfo) = info.isSelfManaged &&
-            info.deviceProfile == PROFILE && info.displayName?.toString() == NAME
-        manager.myAssociations.firstOrNull(::ours)?.let { return it.id }
-        val request = AssociationRequest.Builder().setSelfManaged(true)
-            .setDisplayName(NAME).setDeviceProfile(PROFILE).build()
-        val ready = CountDownLatch(1)
-        var id: Int? = null
-        manager.associate(request, direct, object : CompanionDeviceManager.Callback() {
-            override fun onAssociationCreated(info: AssociationInfo) {
-                if (ours(info)) id = info.id
-                ready.countDown()
-            }
-            override fun onAssociationPending(sender: IntentSender) {
-                runCatching { context.startIntentSender(sender, null, android.content.Intent.FLAG_ACTIVITY_NEW_TASK,
-                    android.content.Intent.FLAG_ACTIVITY_NEW_TASK, 0) }
-                ready.countDown()
-            }
-            override fun onFailure(error: CharSequence?) { ready.countDown() }
-        })
-        check(ready.await(1500, TimeUnit.MILLISECONDS)) { "association timeout" }
-        return checkNotNull(id) { "association pending or refused" }
+        fun find() = manager.myAssociations.firstOrNull {
+            it.deviceMacAddress?.toString().equals(ENDPOINT, ignoreCase = true)
+        }
+        val info = find() ?: run {
+            check(android.os.Build.VERSION.SDK_INT >= 37) { "Missing VietAuto endpoint" }
+            val user = android.os.Process.myUid() / 100000
+            val result = net.prototux.aare.privileged.runFixed(listOf(
+                "/system/bin/cmd", "companiondevice", "associate", user.toString(),
+                "com.android.shell", ENDPOINT, PROFILE, "true"), 2000)
+            check(result.ok) { "Streaming association: ${result.outcome}" }
+            checkNotNull(find()) { "VietAuto endpoint unavailable" }
+        }
+        check(info.isSelfManaged && info.deviceProfile == PROFILE)
+        return info.id
     }
 
     // Bind the manager to the helper's own attribution context on Android 17.
@@ -85,6 +76,6 @@ internal object StreamingPane {
                 throw failure
             }
         }.onFailure {
-            Log.w("AareLaunchHost", "VirtualDevice unavailable, using regular display", it.cause ?: it)
+            Log.w("AareLaunchHost", "VirtualDevice unavailable, using regular display", it)
         }.getOrNull()
 }

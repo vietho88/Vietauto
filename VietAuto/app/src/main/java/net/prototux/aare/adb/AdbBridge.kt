@@ -67,12 +67,17 @@ internal object AdbBridge {
         monitoring = true
         val app = context.applicationContext
         scope.launch {
+            var retry = CarReconnect()
             while (true) {
                 kotlinx.coroutines.delay(2000)
+                val car = net.prototux.aare.service.ProjectionService.state.value.connected
+                retry = retry.tick(car, isConnected(app) && AdbClient.connectedNow())
+                if (retry.shouldTry) resume(app)
                 if (isConnected(app) && !AdbClient.connectedNow()) synchronized(AdbBridge) {
                     if (isConnected(app) && !AdbClient.connectedNow()) {
                         checks?.cancel()
                         mutable.value = mutable.value.disconnected()
+                        if (car) retry = CarReconnect()
                         net.prototux.aare.privileged.Privileged.refresh(app)
                     }
                 }

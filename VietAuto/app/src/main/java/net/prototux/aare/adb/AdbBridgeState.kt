@@ -38,3 +38,13 @@ object AdbPairingInput {
     fun validPort(value: String): Boolean = value.toIntOrNull()?.let { it in 1..65535 } == true && value.all(Char::isDigit)
     fun validCode(value: String): Boolean = value.length == 6 && value.all { it in '0'..'9' }
 }
+
+// Two-second monitor ticks. Allow Wi-Fi to settle and re-discover after an old port expires.
+internal data class CarReconnect(val ticks: Int = 0) {
+    fun tick(car: Boolean, online: Boolean) = when {
+        !car || online -> CarReconnect()
+        ticks >= 38 -> this
+        else -> CarReconnect(ticks + 1)
+    }
+    val shouldTry get() = ticks == 1 || ticks == 4 || ticks == 19 || ticks == 37
+}

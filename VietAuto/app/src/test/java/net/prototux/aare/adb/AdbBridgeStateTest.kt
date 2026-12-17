@@ -4,6 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AdbBridgeStateTest {
+    @org.junit.Test fun reconnectOnlyDuringCarSessionAndBoundRetries() {
+        var retry = CarReconnect()
+        check(!retry.tick(false, false).shouldTry)
+        val attempts = (1..100).filter {
+            retry = retry.tick(true, false)
+            retry.shouldTry
+        }
+        check(attempts == listOf(1, 4, 19, 37))
+        check(retry.tick(true, true).tick(true, false).shouldTry)
+        check(retry.tick(false, false).tick(true, false).shouldTry)
+    }
+
     @org.junit.Test fun resumeRequiresSavedIdentityAndIdleWirelessSession() {
         val s = AdbBridgeState(AdbPhase.PAIRED)
         check(s.canResume(true, false, true, false))

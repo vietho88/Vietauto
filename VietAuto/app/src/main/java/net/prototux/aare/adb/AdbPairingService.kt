@@ -155,7 +155,7 @@ class AdbPairingService : Service() {
         private const val CONNECT = "vietauto.adb.CONNECT_DISCOVERY"
         private val mutableMessage = MutableStateFlow("")
         val message = mutableMessage.asStateFlow()
-        var running = false
+        @Volatile var running = false
             private set
         fun begin(context: Context, connectOnly: Boolean = false, automatic: Boolean = false) {
             if (Build.VERSION.SDK_INT < 30) return

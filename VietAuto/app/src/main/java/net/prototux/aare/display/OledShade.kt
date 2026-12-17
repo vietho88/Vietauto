@@ -183,7 +183,7 @@ fun OledShadeSettings() {
                 settings.standaloneKeepScreenAwake = it
             })
         }
-        Text("Trên Android 14 trở lên, cầu nối ADB sẽ yêu cầu liên kết truyền ứng dụng riêng cho VietAuto VF6. Xác nhận trên điện thoại nếu được hỏi, sau đó mở lại ô. Nếu không tạo được thiết bị ảo, VietAuto dùng cách chiếu thường và ô có thể tối khi khóa máy. Có thể tăng hao pin và để nội dung ứng dụng hiện trên xe khi điện thoại khóa. Android có thể tạm dừng hình.")
+        Text("Khi bật và mở lại ô trên Android 17, ADB tạo liên kết truyền ứng dụng riêng cho VietAuto VF6 dưới tài khoản hệ thống shell. Liên kết có thể còn sau khi gỡ ứng dụng. Nếu không tạo được thiết bị ảo, VietAuto dùng cách chiếu thường và ô có thể tối khi khóa máy. Có thể tăng hao pin và để nội dung ứng dụng hiện trên xe khi điện thoại khóa. Android có thể tạm dừng hình.")
         if (reports.isNotEmpty()) {
             Text("Lần tắt màn hình gần nhất", style = MaterialTheme.typography.titleMedium)
             reports.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
