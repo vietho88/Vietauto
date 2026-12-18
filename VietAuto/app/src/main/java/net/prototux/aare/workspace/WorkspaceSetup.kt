@@ -39,6 +39,8 @@ fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage
         settings.registerListener(listener)
         onDispose { settings.unregisterListener(listener) }
     }
+    var confirmDashboard by remember { mutableStateOf(false) }
+    val maps = "com.google.android.apps.maps"
     var choosing by remember { mutableStateOf<Int?>(null) }
     val selectable = listOf(WorkspaceApp(WorkspaceConfig.DASHBOARD, stringResource(R.string.workspace_dashboard))) + apps
     val installed = apps.mapTo(mutableSetOf()) { it.pkg }
@@ -51,6 +53,20 @@ fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage
     fun save(next: WorkspaceConfig) { config = next.normalized(); settings.workspace = config }
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.workspace_title), style = MaterialTheme.typography.titleMedium)
+        if (maps in installed) OutlinedButton(onClick = { confirmDashboard = true }) {
+            Text("Maps + Bảng lái")
+        }
+        if (confirmDashboard) AlertDialog(onDismissRequest = { confirmDashboard = false },
+            title = { Text("Dùng Maps và Bảng lái?") },
+            text = { Text("Cho phép Google Maps hiển thị trên xe và thay bố cục hiện tại bằng Maps bên trái (60%), Bảng lái và nhạc bên phải (40%). Các tổ hợp đã lưu vẫn giữ nguyên.") },
+            confirmButton = { TextButton(onClick = {
+                onSelectPackage(maps)
+                save(config.copy(panes = 2, layout = "columns").select(0, maps)
+                    .select(1, WorkspaceConfig.DASHBOARD).withRatio(.6f))
+                confirmDashboard = false
+            }) { Text("Áp dụng") } },
+            dismissButton = { TextButton(onClick = { confirmDashboard = false }) { Text("Hủy") } })
+        Text("Chọn Bảng lái và nhạc trong một ô. Chạm ảnh bìa để phóng to hoặc thu lại thẻ nhạc. Cấp quyền truy cập thông báo để nhận thông tin bài hát.", style = MaterialTheme.typography.bodySmall)
         Text("Khi xe đỗ, kéo tay nắm trên đầu ô sang ô khác để đổi chỗ. Chạm đúp tay nắm để phóng to hoặc thu lại. Chạm đúp đường chia để chia đều hai bên. Lưu bố cục có tên trong Dock → Thêm tổ hợp.", style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.workspace_setup_hint), style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

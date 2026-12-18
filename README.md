@@ -1,5 +1,7 @@
 # VietAuto
 
+**[Tải VietAuto 0.8.2](https://github.com/vietho88/Vietauto/releases/download/v0.8.2/VietAuto-0.8.2.apk)** · [Bảng lái và nhạc](docs/DISPLAY-0.8.2.md)
+
 **[Tải VietAuto 0.8.1](https://github.com/vietho88/Vietauto/releases/download/v0.8.1/VietAuto-0.8.1.apk)** · [Smart Layout và Dock mới](docs/DISPLAY-0.8.1.md)
 
 **[Tải VietAuto 0.8.0](https://github.com/vietho88/Vietauto/releases/download/v0.8.0/VietAuto-0.8.0.apk)** · [Hướng dẫn Smart Connect và khôi phục ô](docs/DISPLAY-0.8.0.md)

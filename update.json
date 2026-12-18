@@ -1,9 +1,9 @@
 {
-  "version": "0.8.1",
-  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.8.1",
-  "notes": "## VietAuto 0.8.1 · Smart Layout và Dock\n\n### Sắp xếp ô khi xe đỗ\n\n- Kéo tay nắm ngắn ở chính giữa mép trên một ô sang ô khác. Khi ô đích sáng viền, thả tay để đổi chỗ. Bạn có thể đổi với cả ô trống.\n- Chạm đúp tay nắm để phóng to một ô. Chạm đúp lần nữa hoặc nhấn Quay lại để về bố cục cũ. Phóng to chỉ áp dụng tạm thời.\n- Kéo đường chia để chỉnh kích thước. Chạm đúp đường chia để chia đều hai phần liền kề, giữ nguyên các phần còn lại.\n- Bố cục được lưu sau khi thả tay. Trên điện thoại, vào **Dock → Thêm tổ hợp** để lưu nhiều bố cục có tên riêng.\n\n### Dock\n\n- Bật thẻ nhạc trong cài đặt Dock và cho phép VietAuto truy cập thông báo. Thẻ ưu tiên phiên đang phát của YouTube Music hoặc Spotify. Khi có thông tin thời lượng, Dock ngang hiện tiến trình bài hát.\n- Thêm **Ngày và giờ** nếu trước đây đã gỡ. Đồng hồ hiển thị pin điện thoại, dấu sạc và nhiệt độ pin nếu có dữ liệu trên Dock ngang. Dock dọc hiển thị pin ở dạng gọn.\n- Chạm đồng hồ để luân phiên ba mức sáng của vùng ứng dụng. Tùy chọn này chỉ làm tối phần hình VietAuto chiếu lên xe và không thay đổi độ sáng hệ thống.\n\nNgắt phiên chiếu trước khi cài cập nhật. Bản này chưa được thử trực tiếp trên xe.\n",
-  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.8.1/VietAuto-0.8.1.apk",
-  "name": "VietAuto-0.8.1.apk",
-  "size": 30790690,
-  "sha256": "330bb2c620033f34fa1fc77b3b4fee2a73c5f9135a295b052d1a50e1ef88daf3"
+  "version": "0.8.2",
+  "page": "https://github.com/vietho88/Vietauto/releases/tag/v0.8.2",
+  "notes": "## VietAuto 0.8.2 · Bảng lái và nhạc\n\n### Mở bảng lái\n\nKhi xe đỗ, chạm **⋮ → Bảng lái và nhạc** ở ô bạn muốn dùng. Nếu đã chọn ô **Đồng hồ & tốc độ** ở bản trước, ô đó được nâng cấp tự động.\n\nTrên điện thoại, vào **Màn hình xe → Màn hình xe & ứng dụng → Maps + Bảng lái**. Nút này xuất hiện khi Google Maps có trong danh sách ứng dụng. Xác nhận để dùng Maps bên trái và bảng lái bên phải theo tỷ lệ 60/40. Thao tác thay bố cục hiện tại, giữ nguyên các tổ hợp đã lưu.\n\n### Thông tin trên xe\n\n- Đồng hồ, tốc độ và thẻ nhạc tự sắp xếp theo kích thước ô. Ô rộng có thêm ngày, sóng và pin theo cài đặt. Thời tiết hiện khi đã bật và có dữ liệu.\n- Ưu tiên tốc độ từ xe rồi đến GPS. Mẫu quá 5 giây bị bỏ qua. Dấu gạch cho biết chưa có dữ liệu. Dùng đồng hồ của xe làm tham chiếu chính.\n- Cho phép VietAuto truy cập thông báo, sau đó phát nhạc trên điện thoại. Phiên nhạc tương thích cung cấp ảnh bìa, tên bài, nghệ sĩ, thời lượng và các nút điều khiển. Chạm ảnh bìa hoặc tên bài để mở rộng và thu gọn ở ô đủ lớn. Ô nhỏ dùng chế độ gọn.\n\nNgắt kết nối xe trước khi cập nhật. Bản này chưa được thử trực tiếp trên xe.\n",
+  "apk": "https://github.com/vietho88/Vietauto/releases/download/v0.8.2/VietAuto-0.8.2.apk",
+  "name": "VietAuto-0.8.2.apk",
+  "size": 30807069,
+  "sha256": "3ec0ced265a46939b148875ed4be61a3f33347e20301bc931f4f36e040e8e5dc"
 }

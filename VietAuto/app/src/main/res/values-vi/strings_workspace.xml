@@ -9,7 +9,7 @@
     <string name="workspace_search_apps">Tìm ứng dụng trên điện thoại</string>
     <string name="workspace_apps_loading">Đang đọc ứng dụng…</string>
     <string name="workspace_apps_error">Chưa đọc được danh sách ứng dụng. Đóng rồi mở lại để thử lại.</string>
-    <string name="workspace_dashboard">Đồng hồ &amp; tốc độ</string>
+    <string name="workspace_dashboard">Bảng lái và nhạc</string>
     <string name="workspace_quick_setup">Màn hình xe &amp; ứng dụng</string>
     <string name="workspace_quick_hint">Chọn bố cục 1–4 ô và ứng dụng trong điện thoại</string>
     <string name="workspace_setup_hint">Bật các ứng dụng bên dưới, sau đó chọn ứng dụng cho từng ô. Bố cục được lưu tự động. Trên xe, mở Chia màn hình.</string>
