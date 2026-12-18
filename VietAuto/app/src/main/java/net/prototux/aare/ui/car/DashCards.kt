@@ -114,6 +114,7 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
         val step = trip?.steps?.firstOrNull()
         val phone = state.phoneGuidance
         val context = LocalContext.current
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.localesCompat()
         // The turn: arrow, distance and road; the trip: arrival, time and distance left.
         val turnDistance: String?
         val road: String?
@@ -128,7 +129,7 @@ internal fun TripCard(state: CarUiState, actions: CarActions, compact: Boolean, 
             val dest = trip.destinationTravelEstimates.firstOrNull()
             arrival = dest?.arrivalTimeAtDestination?.let { DateFormat.getTimeFormat(context).format(it.timeSinceEpochMillis) }
             arrivalShort = dest?.arrivalTimeAtDestination?.let {
-                if (DateFormat.is24HourFormat(context)) arrival else java.text.SimpleDateFormat("h:mm", java.util.Locale.getDefault()).format(java.util.Date(it.timeSinceEpochMillis))
+                if (DateFormat.is24HourFormat(context)) arrival else java.text.SimpleDateFormat("h:mm", currentLocale).format(java.util.Date(it.timeSinceEpochMillis))
             }
             timeLeft = dest?.remainingTimeSeconds?.let(CarFormat::duration)
             distanceLeft = dest?.remainingDistance?.let { CarFormat.distance(it.displayDistance, it.displayUnit) }
@@ -239,9 +240,10 @@ internal fun ClockCard(modifier: Modifier) = Card(modifier) {
         }
     }
     val context = LocalContext.current
+    val currentLocale = androidx.compose.ui.platform.LocalConfiguration.current.localesCompat()
     BoxWithConstraints(Modifier.fillMaxSize().padding(cardPadding(12.dp)), contentAlignment = Alignment.Center) {
         val time = DateFormat.format(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm", now).toString()
-        val date = DateFormat.format(DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEMMMd"), now).toString()
+        val date = DateFormat.format(DateFormat.getBestDateTimePattern(currentLocale, "EEEMMMd"), now).toString()
         // As big as the card allows, the date growing with it: the time is about 2.6 em wide and
         // 1.15 em high, the date (0.26 of it) adds about 0.35 em. FitText shrinks what's still too wide.
         val showDate = maxHeight > 90.dp
@@ -531,3 +533,6 @@ internal fun Modifier.boldGlyph(radius: Dp): Modifier = drawWithContent {
     }
     drawContent()
 }
+
+private fun android.content.res.Configuration.localesCompat(): java.util.Locale =
+    if (android.os.Build.VERSION.SDK_INT >= 24) locales[0] else @Suppress("DEPRECATION") locale

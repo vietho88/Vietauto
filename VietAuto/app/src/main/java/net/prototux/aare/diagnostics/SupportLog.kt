@@ -10,7 +10,7 @@ internal object SupportLog {
     @Volatile private var history: SupportHistory? = null
     @Volatile private var incidents: SupportIncidents? = null
 
-    fun install(context: Context) {
+    @Synchronized fun install(context: Context) {
         if (history != null) return
         runCatching {
             val prefs = context.getSharedPreferences("vf6_support", Context.MODE_PRIVATE)

@@ -10,5 +10,5 @@ import org.lsposed.hiddenapibypass.HiddenApiBypass
  */
 object HiddenApi {
     @Synchronized
-    fun exempt(vararg signaturePrefixes: String): Boolean = HiddenApiBypass.addHiddenApiExemptions(*signaturePrefixes)
+    fun exempt(vararg signaturePrefixes: String): Boolean = android.os.Build.VERSION.SDK_INT < 28 || HiddenApiBypass.addHiddenApiExemptions(*signaturePrefixes)
 }

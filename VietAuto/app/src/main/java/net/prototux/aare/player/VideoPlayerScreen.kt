@@ -126,6 +126,7 @@ fun VideoPlayerScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val contextResources = androidx.compose.ui.platform.LocalResources.current
     // One player per video: it's released when the video closes (below), never reused after that.
     val player = remember(item.uri) { CarVideoPlayer.create(context) }
     var playing by remember { mutableStateOf(false) }
@@ -192,7 +193,7 @@ fun VideoPlayerScreen(
         val liveId = item.liveChannelId
         val account = if (id != null || liveId != null) JellyfinAccount.load(settings) else null
         if (liveId != null) {
-            if (account == null) { error = context.getString(R.string.videos_jellyfin_not_set_up); return@LaunchedEffect }
+            if (account == null) { error = contextResources.getString(R.string.videos_jellyfin_not_set_up); return@LaunchedEffect }
             val client = JellyfinClient(account)
             headers = client.playbackHeaders()
             // A channel flip or Back while the server opens the stream: the opening runs to its end

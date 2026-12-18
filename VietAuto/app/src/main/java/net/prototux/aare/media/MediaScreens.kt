@@ -347,7 +347,8 @@ private fun placeholderFor(item: MediaItem) = when {
 @Composable
 private fun ItemRow(hub: DefaultMediaHub, item: MediaItem, style: ContentStyle, onClick: () -> Unit) {
     val md = item.mediaMetadata
-    val art = rememberArt(hub.art, md.artworkUri, md.artworkData, hub.connection.value?.packageName, 192)
+    val connection by hub.connection.collectAsState()
+    val art = rememberArt(hub.art, md.artworkUri, md.artworkData, connection?.packageName, 192)
     Row(
         Modifier.fillMaxWidth().heightIn(min = LocalCarDimens.current.touchTarget).clip(MaterialTheme.shapes.medium)
             .carClickable(MaterialTheme.shapes.medium, onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
@@ -386,7 +387,8 @@ private fun ItemRow(hub: DefaultMediaHub, item: MediaItem, style: ContentStyle, 
 @Composable
 private fun Tile(hub: DefaultMediaHub, item: MediaItem, style: ContentStyle, onClick: () -> Unit) {
     val md = item.mediaMetadata
-    val art = rememberArt(hub.art, md.artworkUri, md.artworkData, hub.connection.value?.packageName, 384)
+    val connection by hub.connection.collectAsState()
+    val art = rememberArt(hub.art, md.artworkUri, md.artworkData, connection?.packageName, 384)
     if (style.isCategory) {
         Column(
             Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)

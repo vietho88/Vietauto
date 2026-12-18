@@ -271,6 +271,7 @@ class ProjectionService : Service() {
      * foreground service because Android only lets foreground apps request Wi-Fi networks.
      */
     private fun connectWireless(address: String, retryWhenNotReady: Boolean = true) {
+        if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
         if (session != null || wirelessJob?.isActive == true) return
         val adapter = getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return
         val device = runCatching { adapter.getRemoteDevice(address) }.getOrNull() ?: return
@@ -1133,7 +1134,7 @@ class ProjectionService : Service() {
         endReconnecting(null)
         session?.stop()
         tcpServer?.stop(); tcpServer = null
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true)
         stopSelf()
     }
 
@@ -1223,7 +1224,7 @@ class ProjectionService : Service() {
                 Log.w(TAG, "can't start from background, asking the user", e)
                 DiagLog.add("wireless: Android didn't let AARE start in the background; tap the notification to connect")
                 ensureChannel(context)
-                val pi = PendingIntent.getForegroundService(context, 2, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+                val pi = if (Build.VERSION.SDK_INT >= 26) PendingIntent.getForegroundService(context, 2, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) else PendingIntent.getService(context, 2, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
                 context.getSystemService(NotificationManager::class.java).notify(2, notificationBuilder(context).setSmallIcon(R.drawable.ic_notification)
                     .setContentTitle(context.getString(R.string.notif_car_nearby_title)).setContentText(context.getString(R.string.notif_car_nearby_text)).setContentIntent(pi).setAutoCancel(true).build())
             }

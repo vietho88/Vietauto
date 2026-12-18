@@ -54,6 +54,7 @@ class MirrorTouchService : AccessibilityService() {
             moveTo(points[0].first.coerceAtLeast(0f), points[0].second.coerceAtLeast(0f))
             points.drop(1).forEach { (x, y) -> lineTo(x.coerceAtLeast(0f), y.coerceAtLeast(0f)) }
         }
+        if (android.os.Build.VERSION.SDK_INT < 24) return false
         val gesture = GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, durationMs)).build()
         return dispatchGesture(gesture, null, null)
     }

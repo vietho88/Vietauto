@@ -31,7 +31,6 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -287,7 +286,7 @@ class WirelessConnector(context: Context, private val log: AapLog, private val o
 
         /** Runs the RFCOMM exchange on its own thread, which then keeps the link for the session. */
         private fun bootstrap(socket: BluetoothSocket, net: HeadUnitNetwork): Pair<String, Int> {
-            val ready = CompletableFuture<Pair<String, Int>>()
+            val ready = PendingResult<Pair<String, Int>>()
             val b = WirelessBootstrap(socket.inputStream, socket.outputStream, object : WirelessBootstrap.Listener {
                 override fun connectWifi(credentials: WifiCredentials): JoinResult = net.join(credentials)
                 override fun onReady(ip: String, port: Int) {

@@ -468,7 +468,7 @@ class CarSession(
             if (settings.resumeMedia) runtime.resumeMedia()
             startPlaybackStatus()
             phoneBridge = PhoneStatusBridge(context, aap, phoneStatus).also { it.start() }
-            if (settings.pauseWhileRecording) context.getSystemService(android.media.AudioManager::class.java)?.registerAudioRecordingCallback(recordings, main)
+            if (Build.VERSION.SDK_INT >= 24 && settings.pauseWhileRecording) recordings?.let { context.getSystemService(android.media.AudioManager::class.java)?.registerAudioRecordingCallback(it, main) }
             if (settings.callsOnPhoneSpeaker) callSpeaker = CallSpeaker(context).also { it.start() }
             if (settings.resumeAfterCall && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 context.getSystemService(AudioManager::class.java)?.addOnModeChangedListener(context.mainExecutor, modeChanged)
@@ -567,7 +567,7 @@ class CarSession(
      * every app about recordings, without their apps' names, so this needs no Shizuku. AARE's own
      * phone microphone (the car app's voice input) counts too: the music pauses for it as well.
      */
-    private val recordings = object : android.media.AudioManager.AudioRecordingCallback() {
+    private val recordings by lazy { if (Build.VERSION.SDK_INT >= 24) object : android.media.AudioManager.AudioRecordingCallback() {
         override fun onRecordingConfigChanged(configs: MutableList<android.media.AudioRecordingConfiguration>) {
             if (closed) return
             val recording = PhoneAppsMic.anyTakesOver(
@@ -585,7 +585,7 @@ class CarSession(
             }
             scheduleRecordingDone()
         }
-    }
+    } else null }
 
     private fun scheduleRecordingDone() {
         main.removeCallbacks(recordingDone)
@@ -1967,7 +1967,7 @@ class CarSession(
         if (settings.locationOffAfterCar) locationSwitch.stop(always = settings.locationOffAlways)
         drivingMode.stop()
         cluster?.stop()
-        context.getSystemService(android.media.AudioManager::class.java)?.unregisterAudioRecordingCallback(recordings)
+        if (Build.VERSION.SDK_INT >= 24) recordings?.let { context.getSystemService(android.media.AudioManager::class.java)?.unregisterAudioRecordingCallback(it) }
         main.removeCallbacks(recordingDone)
         main.removeCallbacks(resumeAfterRecording)
         settings.unregisterListener(phoneAppsMicSetting)
@@ -2004,11 +2004,7 @@ class CarSession(
         val fromSecure = runCatching {
             android.provider.Settings.Secure.getString(context.contentResolver, "bluetooth_address")
         }.getOrNull()
-        val fromAdapter = runCatching {
-            if (context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) == android.content.pm.PackageManager.PERMISSION_GRANTED)
-                context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.address else null
-        }.getOrNull()
-        return listOf(set, fromSecure, fromAdapter).firstOrNull(::isValidBtMac)
+        return listOf(set, fromSecure).firstOrNull(::isValidBtMac)
     }
 
     private fun isValidBtMac(s: String?): Boolean =

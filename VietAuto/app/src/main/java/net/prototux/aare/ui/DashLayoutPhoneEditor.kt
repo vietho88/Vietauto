@@ -451,6 +451,7 @@ private data class RenameTarget(
 @Composable
 internal fun DashLayoutPhoneEditor(settings: Settings) {
     val ctx = LocalContext.current
+    val ctxResources = androidx.compose.ui.platform.LocalResources.current
     var store by remember { mutableStateOf(DashLayoutStore.fromJson(settings.dashboardLayouts)) }
     var editorTarget by remember { mutableStateOf<EditorTarget?>(null) }
     var renameTarget by remember { mutableStateOf<RenameTarget?>(null) }
@@ -484,7 +485,7 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
         settings.dashboardLayouts = next.toJson()
     }
 
-    val formatName: (Int) -> String = { n -> ctx.getString(R.string.dash_layout_name, n) }
+    val formatName: (Int) -> String = { n -> ctxResources.getString(R.string.dash_layout_name, n) }
 
     Column(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.dash_layout_personalize), style = MaterialTheme.typography.titleMedium)
@@ -524,7 +525,7 @@ internal fun DashLayoutPhoneEditor(settings: Settings) {
                         // Everything but the star: its cards, corners, gap, border and rail. Opens on the copy.
                         val entry = store.forHeadUnit(key)
                         val id = nextLayoutId(entry.layouts.map { it.id })
-                        val name = copyLayoutName(layout.name, entry.layouts.map { it.name }) { ctx.getString(R.string.dash_layout_copy_name, it) }
+                        val name = copyLayoutName(layout.name, entry.layouts.map { it.name }) { ctxResources.getString(R.string.dash_layout_copy_name, it) }
                         persist(store.saveLayout(key, layout.copy(id = id, name = name, favorite = false), activate = true))
                         editorTarget = EditorTarget(key, id)
                     },
@@ -678,21 +679,22 @@ private fun HeadUnitLayoutBlock(
 @Composable
 private fun layoutSummary(layout: NamedDashLayout): String {
     val ctx = LocalContext.current
+    val ctxResources = androidx.compose.ui.platform.LocalResources.current
     return formatLayoutSummary(
         cornerDp = layout.cornerDp,
         hideRail = layout.hideRail,
         cardCount = layout.root.leaves().size,
         cornerLabel = { dp ->
             when {
-                dp == 0 -> ctx.getString(R.string.dash_layout_corners_square)
-                dp >= DASH_CORNER_ROUND -> ctx.getString(R.string.dash_layout_corners_round)
-                else -> ctx.getString(R.string.dash_layout_corners_value, dp)
+                dp == 0 -> ctxResources.getString(R.string.dash_layout_corners_square)
+                dp >= DASH_CORNER_ROUND -> ctxResources.getString(R.string.dash_layout_corners_round)
+                else -> ctxResources.getString(R.string.dash_layout_corners_value, dp)
             }
         },
         railHiddenLabel = stringResource(R.string.dash_layout_summary_rail_hidden),
         cardCountLabel = { n ->
-            if (n == 1) ctx.getString(R.string.dash_layout_summary_one_card)
-            else ctx.getString(R.string.dash_layout_summary_cards, n)
+            if (n == 1) ctxResources.getString(R.string.dash_layout_summary_one_card)
+            else ctxResources.getString(R.string.dash_layout_summary_cards, n)
         },
     )
 }
@@ -844,6 +846,7 @@ internal fun PhoneLayoutEditorContent(
     }
 
     val ctx = LocalContext.current
+    val ctxResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val applyImportedImage by rememberUpdatedState<(ImagePickTarget, String) -> Unit> { target, id ->
         when (target) {
@@ -860,7 +863,7 @@ internal fun PhoneLayoutEditorContent(
             pendingImageTarget = null
             if (uri == null || target == null) return@rememberLauncherForActivityResult
             val appCtx = ctx.applicationContext
-            val failedMsg = ctx.getString(R.string.dash_layout_picture_import_failed)
+            val failedMsg = ctxResources.getString(R.string.dash_layout_picture_import_failed)
             importingImage = true
             scope.launch {
                 val id = try {

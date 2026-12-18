@@ -77,6 +77,7 @@ import net.prototux.aare.ui.theme.LocalCarDimens
 @Composable
 internal fun MessagingScreen(app: CarAppEntry, driving: Boolean, runtime: CarRuntime, modifier: Modifier) {
     val context = LocalContext.current
+    val contextResources = androidx.compose.ui.platform.LocalResources.current
     LaunchedEffect(Unit) { CarNotificationListener.rebind(context) }
     val changes by CarNotificationListener.changes.collectAsState()
     val listener = CarNotificationListener.instance
@@ -125,11 +126,11 @@ internal fun MessagingScreen(app: CarAppEntry, driving: Boolean, runtime: CarRun
                 conversations == null -> Placeholder(stringResource(R.string.common_loading), loading = true)
                 open != null && replying -> ReplyView(open, onSent = { ok ->
                     replying = false
-                    runtime.notice(open.title, if (ok) context.getString(R.string.msg_reply_sent) else context.getString(R.string.msg_reply_rejected, app.label))
+                    runtime.notice(open.title, if (ok) contextResources.getString(R.string.msg_reply_sent) else contextResources.getString(R.string.msg_reply_rejected, app.label))
                 }, onCancel = { replying = false })
                 open != null && voiceReplying -> VoiceReplyView(open, driving, onSent = { ok ->
                     voiceReplying = false
-                    runtime.notice(open.title, if (ok) context.getString(R.string.msg_reply_sent) else context.getString(R.string.msg_reply_rejected, app.label))
+                    runtime.notice(open.title, if (ok) contextResources.getString(R.string.msg_reply_sent) else contextResources.getString(R.string.msg_reply_rejected, app.label))
                 }, onCancel = { voiceReplying = false })
                 open != null -> ConversationView(open, driving, voiceReply, onReply = { replying = true },
                     onVoiceReply = { voiceReplying = true }, onMarkedRead = { openKey = null })
@@ -236,13 +237,14 @@ private fun ReplyView(c: Conversation, onSent: (Boolean) -> Unit, onCancel: () -
 @Composable
 private fun VoiceReplyView(c: Conversation, driving: Boolean, onSent: (Boolean) -> Unit, onCancel: () -> Unit) {
     val context = LocalContext.current
+    val contextResources = androidx.compose.ui.platform.LocalResources.current
     val sent by rememberUpdatedState(onSent)
     val cancelled by rememberUpdatedState(onCancel)
     var step by remember(c.key) { mutableStateOf<VoiceReplyStep>(VoiceReplyStep.Listening()) }
     // Sent or cancelled: a late spoken answer or a second tap must not send again.
     var finished by remember(c.key) { mutableStateOf(false) }
-    val yesWords = remember { context.getString(R.string.msg_voice_reply_yes_words).split(',') }
-    val noWords = remember { context.getString(R.string.msg_voice_reply_no_words).split(',') }
+    val yesWords = remember { contextResources.getString(R.string.msg_voice_reply_yes_words).split(',') }
+    val noWords = remember { contextResources.getString(R.string.msg_voice_reply_no_words).split(',') }
 
     fun send(text: String) {
         if (finished) return
@@ -263,7 +265,7 @@ private fun VoiceReplyView(c: Conversation, driving: Boolean, onSent: (Boolean) 
         val listener = CarNotificationListener.instance ?: return
         readingBack[0] = true
         // The answer is listened for once the read-back is over, so it doesn't hear itself.
-        listener.say(context.getString(R.string.msg_voice_reply_read_back, confirm.text, c.title)) {
+        listener.say(contextResources.getString(R.string.msg_voice_reply_read_back, confirm.text, c.title)) {
             readingBack[0] = false
             if (!finished && step == confirm) dictation[0]?.start()
         }

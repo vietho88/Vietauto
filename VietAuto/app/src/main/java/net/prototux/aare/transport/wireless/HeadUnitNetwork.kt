@@ -23,7 +23,6 @@ import net.prototux.aare.aap.wireless.WifiSecurity
 import net.prototux.aare.aap.wireless.WppStatus
 import net.prototux.aare.devlog.DevLog
 import java.net.Inet4Address
-import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
@@ -62,7 +61,7 @@ internal class HeadUnitNetwork(
     @Volatile var onLost: (() -> Unit)? = null
 
     private var callback: ConnectivityManager.NetworkCallback? = null
-    @Volatile private var pending: CompletableFuture<JoinResult>? = null
+    @Volatile private var pending: PendingResult<JoinResult>? = null
     @Volatile private var released = false
 
     /**
@@ -121,7 +120,7 @@ internal class HeadUnitNetwork(
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
             .setNetworkSpecifier(specifier)
             .build()
-        val result = CompletableFuture<JoinResult>()
+        val result = PendingResult<JoinResult>()
         pending = result
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(n: Network) {
@@ -216,7 +215,7 @@ internal class HeadUnitNetwork(
         legacyNetworkId = id
         log.i("wireless: joining the car's Wi-Fi (Android 8/9)")
 
-        val result = CompletableFuture<JoinResult>()
+        val result = PendingResult<JoinResult>()
         pending = result
         val listen = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
@@ -326,7 +325,7 @@ internal class HeadUnitNetwork(
         val ssid = c.ssid
         val wantBssid = if (matchBssid) c.bssid else null
         if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
-        val found = CompletableFuture<Network>()
+        val found = PendingResult<Network>()
         val listen = NetworkRequest.Builder()
             .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
             .removeCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -365,7 +364,7 @@ internal class HeadUnitNetwork(
         return joined(lp)
     }
 
-    private fun onExistingLost(n: Network, found: CompletableFuture<Network>) {
+    private fun onExistingLost(n: Network, found: PendingResult<Network>) {
         if (n != network || !found.isDone) return
         log.w("wireless: lost the head unit's network")
         onLost?.invoke()

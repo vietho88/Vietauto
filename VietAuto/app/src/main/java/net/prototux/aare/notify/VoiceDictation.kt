@@ -117,6 +117,7 @@ internal class VoiceDictation(
     }
 
     private fun requestFocus() {
+        if (android.os.Build.VERSION.SDK_INT < 26) return
         if (focus != null) return
         val am = context.getSystemService(AudioManager::class.java) ?: return
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
@@ -129,7 +130,7 @@ internal class VoiceDictation(
     private fun abandonFocus() {
         val request = focus ?: return
         focus = null
-        runCatching { context.getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(request) }
+        runCatching { if (android.os.Build.VERSION.SDK_INT >= 26) context.getSystemService(AudioManager::class.java)?.abandonAudioFocusRequest(request) }
     }
 
     companion object {

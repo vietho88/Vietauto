@@ -137,6 +137,7 @@ private fun ReportContent(
     enabled: Boolean,
 ) {
     val context = LocalContext.current
+    val contextResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var preview by remember { mutableStateOf(read()) }
     var confirmClear by remember { mutableStateOf(false) }
@@ -162,7 +163,7 @@ private fun ReportContent(
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, report)
                     }
-                    context.startActivity(Intent.createChooser(send, context.getString(R.string.support_share)))
+                    context.startActivity(Intent.createChooser(send, contextResources.getString(R.string.support_share)))
                 }.onFailure { notice(R.string.support_share_failed) }
             },
             modifier = Modifier.fillMaxWidth(),
@@ -172,7 +173,7 @@ private fun ReportContent(
             onClick = {
                 runCatching {
                     val clipboard = checkNotNull(context.getSystemService(ClipboardManager::class.java))
-                    clipboard.setPrimaryClip(ClipData.newPlainText(context.getString(R.string.support_title), report))
+                    clipboard.setPrimaryClip(ClipData.newPlainText(contextResources.getString(R.string.support_title), report))
                 }.onSuccess { notice(R.string.support_copied) }.onFailure { notice(R.string.support_copy_failed) }
             },
             modifier = Modifier.fillMaxWidth(),

@@ -212,7 +212,7 @@ class ShellAudioService : IShellAudio.Stub {
     private fun pump(r: AudioRecord, write: ParcelFileDescriptor, chunk: Int, open: () -> Boolean) {
         runCatching { Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO) }
             .onFailure { Log.w(TAG, "no audio priority for the capture", it) }
-        val frameBytes = r.format.frameSizeInBytes
+        val frameBytes = if (Build.VERSION.SDK_INT >= 29) r.format.frameSizeInBytes else r.channelCount * 2
         val ts = AudioTimestamp()
         var read = 0L
         var lost = 0L
@@ -227,7 +227,7 @@ class ShellAudioService : IShellAudio.Stub {
                     read += n / frameBytes
                     // Captured by the server but never read, beyond what the buffer holds: lost.
                     val now = System.nanoTime()
-                    if (now - checkedAt > 2_000_000_000L && r.getTimestamp(ts, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS) {
+                    if (Build.VERSION.SDK_INT >= 24 && now - checkedAt > 2_000_000_000L && r.getTimestamp(ts, AudioTimestamp.TIMEBASE_MONOTONIC) == AudioRecord.SUCCESS) {
                         checkedAt = now
                         val missing = ts.framePosition - read - r.bufferSizeInFrames
                         if (missing > lost + chunk / frameBytes) {

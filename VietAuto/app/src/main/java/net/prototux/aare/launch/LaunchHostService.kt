@@ -235,6 +235,7 @@ class LaunchHostService : ILaunchHost.Stub {
     }
 
     override fun view(uri: String, packageName: String): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 26) return false
         val id = displayId
         if (id < 0 || !launcherMayView(uri)) return false
         val ctx = callerContext() ?: return false
@@ -424,6 +425,7 @@ class LaunchHostService : ILaunchHost.Stub {
     /** Launch [pkg]'s main activity onto [onDisplay]. */
     @SuppressLint("QueryPermissionsNeeded")
     private fun launch(ctx: Context, pkg: String, onDisplay: Int): Boolean = runCatching {
+        if (android.os.Build.VERSION.SDK_INT < 26) return false
         val intent = ctx.packageManager.getLaunchIntentForPackage(pkg)
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) ?: return false
         startOn(ctx, intent, ActivityOptions.makeBasic().setLaunchDisplayId(onDisplay).toBundle())
@@ -435,6 +437,7 @@ class LaunchHostService : ILaunchHost.Stub {
      */
     @SuppressLint("QueryPermissionsNeeded")
     private fun launchAssistant(ctx: Context, pkg: String, onDisplay: Int): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 26) return false
         val opts = ActivityOptions.makeBasic().setLaunchDisplayId(onDisplay).toBundle()
         for (action in listOf(Intent.ACTION_VOICE_COMMAND, Intent.ACTION_ASSIST)) {
             val intent = Intent(action).setPackage(pkg)

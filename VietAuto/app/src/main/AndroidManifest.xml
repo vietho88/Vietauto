@@ -96,6 +96,8 @@
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
 
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
     <application
         android:name=".AareApp"
         android:allowBackup="false"

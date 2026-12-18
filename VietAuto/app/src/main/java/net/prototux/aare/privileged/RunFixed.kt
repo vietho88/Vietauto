@@ -49,7 +49,7 @@ fun runFixed(argv: List<String>, timeoutMs: Long, maxOutput: Int = 4096): FixedR
     runCatching { process.outputStream.close() }
     val drain = OutputDrain(process.inputStream, maxOutput, "run-${argv[0].substringAfterLast('/')}")
     val ended = try {
-        process.waitFor(timeoutMs, TimeUnit.MILLISECONDS)
+        waitForExit(process, timeoutMs)
     } catch (e: InterruptedException) {
         // Whoever waits wants to stop: end the command as at a timeout, and keep the interrupt.
         Thread.currentThread().interrupt()
@@ -64,8 +64,8 @@ fun runFixed(argv: List<String>, timeoutMs: Long, maxOutput: Int = 4096): FixedR
 /** Asks [process] to end (SIGTERM), and kills it (SIGKILL) if it hasn't shortly after. */
 private fun stop(process: Process) {
     process.destroy()
-    val gone = runCatching { process.waitFor(STOP_GRACE_MS, TimeUnit.MILLISECONDS) }.getOrDefault(false)
-    if (!gone) process.destroyForcibly()
+    val gone = runCatching { waitForExit(process, STOP_GRACE_MS) }.getOrDefault(false)
+    if (!gone) runCatching { Process::class.java.getMethod("destroyForcibly").invoke(process) }
 }
 
 private const val STOP_GRACE_MS = 500L
@@ -104,3 +104,18 @@ internal class OutputDrain(private val input: InputStream, private val max: Int,
         const val BUFFER = 8192
     }
 }
+
+/** Does not rely on Process.waitFor(timeout), absent before Android 8. */
+internal fun waitForExit(process: Process, timeoutMs: Long): Boolean {
+    val start = System.nanoTime()
+    val budget = TimeUnit.MILLISECONDS.toNanos(timeoutMs.coerceAtLeast(0))
+    while (true) {
+        if (!processAlive(process)) return true
+        val remaining = budget - (System.nanoTime() - start)
+        if (remaining <= 0) return false
+        Thread.sleep(minOf(20L, (remaining / 1_000_000L).coerceAtLeast(1L)))
+    }
+}
+
+internal fun processAlive(process: Process): Boolean =
+    try { process.exitValue(); false } catch (_: IllegalThreadStateException) { true }

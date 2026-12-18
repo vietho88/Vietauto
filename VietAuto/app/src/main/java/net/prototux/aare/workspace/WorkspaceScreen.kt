@@ -56,6 +56,7 @@ import net.prototux.aare.ui.theme.LocalCarControlScale
 fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     val settings = runtime.settings
     val context = LocalContext.current
+    val contextResources = androidx.compose.ui.platform.LocalResources.current
     var config by remember { mutableStateOf(settings.workspace) }
     var dock by remember { mutableStateOf(settings.dock) }
     var paneKeys by remember { mutableStateOf(List(4) { "slot$it" }) }
@@ -173,7 +174,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
         request.target?.let { provisional.remove(it) }
         pending = null
         SupportLog.record(SupportEvent.SWITCH_FAILED, error)
-        runtime.notice(context.getString(R.string.workspace_change_app), context.getString(R.string.workspace_switch_kept))
+        runtime.notice(contextResources.getString(R.string.workspace_change_app), contextResources.getString(R.string.workspace_switch_kept))
     }
     fun finish(request: WorkspaceSwitch, launched: Boolean) {
         if (pending !== request) return
@@ -234,7 +235,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
         } else if (failed) {
             presetChange = null
             SupportLog.record(SupportEvent.SWITCH_FAILED)
-            runtime.notice(context.getString(R.string.workspace_preset_title), context.getString(R.string.workspace_preset_failed))
+            runtime.notice(contextResources.getString(R.string.workspace_preset_title), contextResources.getString(R.string.workspace_preset_failed))
         } else if (change.ready) {
             presetChange = null
             paneKeys = change.paneKeys(paneKeys)
@@ -245,9 +246,9 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     fun openSnapshot(target: WorkspaceConfig?, title: String) {
         if (!allowedNow() || presetChange != null || settings.workspace != config) return
         when {
-            target == null -> runtime.notice(title, context.getString(R.string.workspace_preset_empty, title))
+            target == null -> runtime.notice(title, contextResources.getString(R.string.workspace_preset_empty, title))
             !target.available(settings.standaloneAppPackages, installedNow()) ->
-                runtime.notice(title, context.getString(R.string.workspace_preset_unavailable))
+                runtime.notice(title, contextResources.getString(R.string.workspace_preset_unavailable))
             else -> {
                 SupportLog.record(SupportEvent.SWITCH_REQUESTED)
                 val change = WorkspacePresetChange(config, target)
@@ -316,8 +317,8 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                         }
                         else selectPackage(slot, entry.pkg)
                     }
-                    DockKind.COMMUTE -> openSnapshot(settings.workspacePreset(WorkspacePreset.COMMUTE), context.getString(R.string.workspace_preset_commute))
-                    DockKind.TRIP -> openSnapshot(settings.workspacePreset(WorkspacePreset.TRIP), context.getString(R.string.workspace_preset_trip))
+                    DockKind.COMMUTE -> openSnapshot(settings.workspacePreset(WorkspacePreset.COMMUTE), contextResources.getString(R.string.workspace_preset_commute))
+                    DockKind.TRIP -> openSnapshot(settings.workspacePreset(WorkspacePreset.TRIP), contextResources.getString(R.string.workspace_preset_trip))
                     DockKind.PRESET -> openSnapshot(entry.snapshot, entry.title)
                     DockKind.DIVIDER -> Unit
                 }

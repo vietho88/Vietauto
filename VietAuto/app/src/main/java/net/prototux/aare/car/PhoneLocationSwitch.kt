@@ -33,7 +33,8 @@ class PhoneLocationSwitch(private val context: Context) {
         if (!Privileged.now(context).locationSwitch) return
         worker.execute {
             val lm = context.getSystemService(LocationManager::class.java) ?: return@execute
-            val enabled = lm.isLocationEnabled
+            val enabled = if (android.os.Build.VERSION.SDK_INT >= 28) lm.isLocationEnabled else
+                lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
             // A session start: AARE's only if this start turns it on below. Found on, or left alone
             // (not chosen), it is the driver's, whatever an earlier session did.
             ours = stillOurs(on, ours)

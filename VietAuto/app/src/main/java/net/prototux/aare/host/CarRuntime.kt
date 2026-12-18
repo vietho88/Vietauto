@@ -717,7 +717,7 @@ class CarRuntime(
                 val icon = dynamicCalendarIcon(context, pkg, 128)
                     ?: runCatching { context.packageManager.getApplicationIcon(info).toBitmap(128, 128) }.getOrNull()
                 entries += CarAppEntry(standaloneId(pkg), pkg, label, icon, CarAppKind.STANDALONE,
-                    isNavigation = isStandaloneNavigation(rules[pkg], isNavigationApp(pkg, info.category)))
+                    isNavigation = isStandaloneNavigation(rules[pkg], isNavigationApp(pkg, if (android.os.Build.VERSION.SDK_INT >= 26) info.category else -1)))
             }
         }
         if (settings.browser) {

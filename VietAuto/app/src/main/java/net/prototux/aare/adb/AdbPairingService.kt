@@ -136,7 +136,7 @@ class AdbPairingService : Service() {
         val settings = PendingIntent.getActivity(this, 0, Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         builder.setContentIntent(settings)
         if (pairingPort in 1..65535 && !pairing && !wantConnect) {
-            val reply = PendingIntent.getForegroundService(this, 1, Intent(this, AdbPairingService::class.java).setAction(REPLY), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            val reply = if (Build.VERSION.SDK_INT >= 26) PendingIntent.getForegroundService(this, 1, Intent(this, AdbPairingService::class.java).setAction(REPLY), PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) else PendingIntent.getService(this, 1, Intent(this, AdbPairingService::class.java).setAction(REPLY), PendingIntent.FLAG_UPDATE_CURRENT)
             builder.addAction(NotificationCompat.Action.Builder(0, "Nhập mã ghép đôi", reply)
                 .addRemoteInput(RemoteInput.Builder(CODE).setLabel("Mã ghép đôi 6 số").build()).build())
         }
@@ -155,7 +155,7 @@ class AdbPairingService : Service() {
         running = false
         automaticDiscovery = false
         scope.cancel()
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else stopForeground(true)
         super.onDestroy()
     }
 

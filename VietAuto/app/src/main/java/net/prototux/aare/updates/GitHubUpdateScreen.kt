@@ -28,6 +28,7 @@ import net.prototux.aare.service.ProjectionService
 @Composable
 fun GitHubUpdateScreen() {
     val context = LocalContext.current
+    val contextResources = androidx.compose.ui.platform.LocalResources.current
     val settings = remember { Settings(context) }
     val available by UpdateChecker.available.collectAsState()
     val transfer by AppUpdateInstaller.state.collectAsState()
@@ -61,8 +62,8 @@ fun GitHubUpdateScreen() {
             checking = true; status = null
             UpdateChecker.checkNow(context) { result ->
                 checking = false
-                status = result.error ?: if (result.newer) context.getString(R.string.app_update_found, result.version)
-                    else context.getString(R.string.app_update_latest)
+                status = result.error ?: if (result.newer) contextResources.getString(R.string.app_update_found, result.version)
+                    else contextResources.getString(R.string.app_update_latest)
             }
         }) { Text(stringResource(if (checking) R.string.app_update_checking else R.string.app_update_check)) }
         status?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }

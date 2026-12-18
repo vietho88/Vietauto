@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="support_title">Báo lỗi</string>
-    <string name="support_subtitle">Xem và chia sẻ nhật ký kết nối, đổi ứng dụng</string>
+    <string name="support_title">Trung tâm chẩn đoán</string>
+    <string name="support_subtitle">Kiểm tra ADB, phiên chiếu, âm thanh và nhật ký</string>
     <string name="support_preview">Xem trước báo cáo</string>
     <string name="support_privacy">Chỉ lưu trên máy %1$d sự kiện gần nhất, mới nhất ở trên. Báo cáo gồm phiên bản, thời gian, mã sự kiện và vị trí lỗi trong mã nguồn nếu có. Không kèm tên ứng dụng đã mở, vị trí GPS hay mã thiết bị. Bạn tự chọn nơi gửi.</string>
     <string name="support_empty">Chưa có sự kiện. Khi xe đang đỗ, hãy kết nối lại hoặc thử đổi ứng dụng rồi nhấn Làm mới.</string>

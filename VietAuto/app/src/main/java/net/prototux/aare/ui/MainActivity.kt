@@ -158,7 +158,6 @@ import net.prototux.aare.audio.CaptureMethod
 import net.prototux.aare.audio.CaptureOrder
 import net.prototux.aare.root.Root
 import net.prototux.aare.audio.CarMicForApps
-import net.prototux.aare.car.CarData
 import net.prototux.aare.car.CarKeyAction
 import net.prototux.aare.car.carKeyLabelRes
 import net.prototux.aare.car.QuirkChoice
@@ -195,7 +194,6 @@ import net.prototux.aare.ui.car.RailWidgetsEditor
 import net.prototux.aare.ui.car.StyleChoices
 import net.prototux.aare.ui.car.Swatch
 import net.prototux.aare.ui.car.WALLPAPER_NAMES
-import net.prototux.aare.ui.car.dtcText
 import net.prototux.aare.ui.car.movedAmong
 import net.prototux.aare.ui.car.movedBy
 import net.prototux.aare.ui.car.railGapDp
@@ -261,8 +259,6 @@ private enum class Page(val titleRes: Int, val subtitleRes: Int, val icon: Image
     MESSAGES(R.string.msg_settings_title, R.string.msg_page_subtitle, Icons.Rounded.Forum),
     AUDIO(R.string.audio_settings_title, R.string.audio_page_subtitle, Icons.AutoMirrored.Rounded.VolumeUp),
     CONNECTION(R.string.setup_page_connection_title, R.string.setup_page_connection_subtitle, Icons.Rounded.Bluetooth),
-    CAR_DATA(R.string.setup_page_car_data_title, R.string.setup_page_car_data_subtitle, Icons.Rounded.DirectionsCar),
-    HOME_ACTIONS(R.string.home_page_title, R.string.home_page_subtitle, Icons.Rounded.Home),
     ADVANCED(R.string.setup_page_advanced_title, R.string.setup_page_advanced_subtitle, Icons.Rounded.Tune),
     /** Opened from [AUDIO], not listed on the home screen. */
     VISUALS(R.string.visuals_title, R.string.visualizer_toggle_subtitle, Icons.Rounded.GraphicEq, parent = AUDIO),
@@ -435,6 +431,7 @@ private fun Home() {
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+                                item { PageGroup(listOf(Page.SUPPORT)) { page = it } }
                                 item { UpdateBanner { page = Page.UPDATES } }
                             }
                             PhoneTab.CAR -> {
@@ -480,7 +477,33 @@ private fun Home() {
                 ) {
                     when (p) {
                         Page.DEBUG_AUTOMATION -> item { net.prototux.aare.debugcontrol.DebugAutomationScreen { page = Page.ADB } }
-                        Page.SUPPORT -> item { SupportReport() }
+                        Page.SUPPORT -> {
+                            item {
+                                DiagnosticCenter { target ->
+                                    when (target) {
+                                        net.prototux.aare.diagnostics.DiagnosticTarget.ADB -> page = Page.ADB
+                                        net.prototux.aare.diagnostics.DiagnosticTarget.CONNECTION -> page = Page.CONNECTION
+                                        net.prototux.aare.diagnostics.DiagnosticTarget.AUDIO -> page = Page.AUDIO
+                                        net.prototux.aare.diagnostics.DiagnosticTarget.OLED -> page = Page.OLED
+                                        else -> {
+                                            val intent = when (target) {
+                                                net.prototux.aare.diagnostics.DiagnosticTarget.NOTIFICATIONS ->
+                                                    Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                                net.prototux.aare.diagnostics.DiagnosticTarget.BATTERY ->
+                                                    Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                                                else -> Capability.appDetails(ctx)
+                                            }
+                                            runCatching { ctx.startActivity(intent) }.onFailure {
+                                                runCatching { ctx.startActivity(Capability.appDetails(ctx)) }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            item { SupportReport() }
+                            item { LogCard() }
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) item { DeveloperLogCard() }
+                        }
                         Page.UPDATES -> item { net.prototux.aare.updates.GitHubUpdateScreen() }
                         Page.ADB -> item { net.prototux.aare.adb.AdbSetup() }
                         Page.OLED -> item { net.prototux.aare.display.OledShadeSettings() }
@@ -496,16 +519,12 @@ private fun Home() {
                         Page.AUDIO -> item { AudioSettings(settings, state, refresh, { refresh++ }) { page = Page.VISUALS } }
                         Page.VISUALS -> item { VisualizerSection(settings) }
                         Page.CONNECTION -> item { ConnectionSettings(settings, refresh) }
-                        Page.CAR_DATA -> item { CarDataCard() }
-                        Page.HOME_ACTIONS -> item { HomeActionsSettings() }
                         Page.ADVANCED -> {
                             item { RootCard(settings) }
                             item { HeadUnitServerSettings(settings) }
                             item { CertificatesCard(certs, state) }
                             item { VehicleOverridesCard() }
                             item { CarQuirksCard(settings) }
-                            item { LogCard() }
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) item { DeveloperLogCard() }
                             item { SettingsBackupCard(settings) { settingsGeneration++ } }
                             item { CarButtonsCard(settings) }
                         }
@@ -520,11 +539,10 @@ private fun Home() {
 private fun CategoryRow(page: Page, onClick: () -> Unit) {
     val badge = when (page) {
         Page.WORKSPACE, Page.APPS -> Color(0xFF6349AE)
-        Page.CAR_SCREEN, Page.DEBUG_AUTOMATION, Page.SUPPORT -> Color(0xFFA64148)
+        Page.CAR_SCREEN, Page.DEBUG_AUTOMATION -> Color(0xFFA64148)
         Page.AUDIO, Page.VISUALS -> Color(0xFF9C3E74)
         Page.ASSISTANT -> Color(0xFF306E69)
         Page.MESSAGES -> Color(0xFF3D7845)
-        Page.CAR_DATA -> Color(0xFF956022)
         else -> Color(0xFF365293)
     }
     val title = when (page) {
@@ -953,6 +971,7 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
     var carGps by remember { mutableStateOf(settings.carGpsForPhone) }
     var btAddr by remember { mutableStateOf(settings.phoneBluetoothAddress) }
     val ctx = LocalContext.current
+    val ctxResources = androidx.compose.ui.platform.LocalResources.current
     val pinned = remember { net.prototux.aare.PinnedHeadUnits(ctx) }
     var pins by remember { mutableStateOf(pinned.all) }
     // A head unit trusted from the notification while this screen is open shows up right away.
@@ -1016,9 +1035,9 @@ private fun ConnectionSettings(settings: Settings, refresh: Int) {
                     UpdateChecker.checkNow(ctx) { r ->
                         updateStatus = when {
                             r.error != null -> r.error
-                            r.version == null -> ctx.getString(R.string.update_check_failed)
-                            r.newer -> ctx.getString(R.string.update_check_available, r.version)
-                            else -> ctx.getString(R.string.update_check_latest, BuildConfig.VERSION_NAME)
+                            r.version == null -> ctxResources.getString(R.string.update_check_failed)
+                            r.newer -> ctxResources.getString(R.string.update_check_available, r.version)
+                            else -> ctxResources.getString(R.string.update_check_latest, BuildConfig.VERSION_NAME)
                         }
                     }
                 }) { Text(stringResource(R.string.update_check_now)) }
@@ -1583,7 +1602,7 @@ internal fun decodeWallpaper(context: android.content.Context, uri: Uri, maxPx: 
     while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= maxPx) sample *= 2
     val src = resolver.openInputStream(uri)!!.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
         ?: error("can't decode the photo")
-    val orientation = runCatching {
+    val orientation = if (Build.VERSION.SDK_INT < 24) ExifInterface.ORIENTATION_NORMAL else runCatching {
         resolver.openInputStream(uri)!!.use { ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL) }
     }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
     val scale = minOf(1f, maxPx.toFloat() / maxOf(src.width, src.height))
@@ -2072,7 +2091,7 @@ private fun launchableApps(ctx: android.content.Context): List<LaunchableApp> {
         .mapNotNull { pkg ->
             val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull() ?: return@mapNotNull null
             val icon = runCatching { pm.getApplicationIcon(info).toBitmap(96, 96) }.getOrNull()
-            LaunchableApp(pkg, pm.getApplicationLabel(info).toString(), icon, isNavigationApp(pkg, info.category))
+            LaunchableApp(pkg, pm.getApplicationLabel(info).toString(), icon, isNavigationApp(pkg, if (Build.VERSION.SDK_INT >= 26) info.category else -1))
         }.sortedBy { it.label.lowercase() }
 }
 
@@ -2280,125 +2299,6 @@ private fun displayName(ctx: Context, uri: Uri): String =
         }
     }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/') ?: ctx.getString(R.string.cert_imported_fallback)
 
-/** One label/value line; renders nothing when the car hasn't reported this value yet. */
-@Composable
-private fun DataRow(label: String, value: String?) {
-    if (value == null) return
-    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.Top) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(12.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace))
-    }
-}
-
-/**
- * A read-only view of everything the head unit tells AARE about the car: its identity and the live
- * value of every sensor it reports (an "OBD-ish" viewer, but for the AAP sensor stream). All values
- * come from [CarData.state] and [ProjectionService.state], which update themselves.
- */
-@Composable
-private fun CarDataCard() {
-    val car by CarData.state.collectAsState()
-    val proj by ProjectionService.state.collectAsState()
-    val ctx = LocalContext.current
-    val settings = remember { Settings(ctx) }
-    var inCar by remember { mutableStateOf(settings.carDataApp) }
-    var obdOn by remember { mutableStateOf(settings.obdAdapter) }
-    var obdFake by remember { mutableStateOf(settings.obdSimulated) }
-    val obdStatus by net.prototux.aare.obd.ObdReader.status.collectAsState()
-    val obd by net.prototux.aare.obd.ObdReader.readings.collectAsState()
-    Section(stringResource(R.string.setup_page_car_data_title)) {
-        Toggle(stringResource(R.string.car_data_show_in_car_title), stringResource(R.string.car_data_show_in_car_subtitle), inCar) { inCar = it; settings.carDataApp = it }
-        // Takes effect at the next connection (the reader runs with the car session).
-        Toggle(stringResource(R.string.obd_adapter_title), stringResource(R.string.obd_adapter_subtitle), obdOn) { obdOn = it; settings.obdAdapter = it }
-        if (obdOn) {
-            // Which paired device to read: by default any clearly named adapter, or the one picked here.
-            val paired = remember { net.prototux.aare.obd.BluetoothObdLink.pairedDevices(ctx) }
-            var chosen by remember { mutableStateOf(settings.obdAdapterAddress.orEmpty()) }
-            val options = listOf("" to stringResource(R.string.obd_adapter_auto)) + paired +
-                listOfNotNull(chosen.takeIf { c -> c.isNotEmpty() && paired.none { it.first == c } }?.let { it to it })
-            Spacer(Modifier.height(8.dp))
-            Select(stringResource(R.string.obd_adapter_pick), options, chosen) { chosen = it; settings.obdAdapterAddress = it.ifEmpty { null } }
-        }
-        if (obdOn && net.prototux.aare.BuildConfig.DEBUG) {
-            Toggle(stringResource(R.string.obd_simulated_title), stringResource(R.string.obd_simulated_subtitle), obdFake) { obdFake = it; settings.obdSimulated = it }
-        }
-        if (!car.connected) {
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.car_data_not_connected), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    if (!car.connected) return
-    Spacer(Modifier.height(16.dp))
-    val on = stringResource(R.string.car_data_on); val off = stringResource(R.string.car_data_off)
-    val yes = stringResource(R.string.car_data_yes); val no = stringResource(R.string.car_data_no)
-    fun onOff(b: Boolean?) = b?.let { if (it) on else off }
-    fun yesNo(b: Boolean?) = b?.let { if (it) yes else no }
-
-    Section(stringResource(R.string.car_data_section_car)) {
-        val id = car.identity
-        DataRow(stringResource(R.string.car_data_identity),
-            id?.let { listOfNotNull(it.make.ifBlank { null }, it.model.ifBlank { null }, it.year?.toString()).joinToString(" ").ifBlank { null } })
-        DataRow(stringResource(R.string.car_data_head_unit), proj.headUnit.ifBlank { null })
-        DataRow(stringResource(R.string.car_data_connection), proj.transport.ifBlank { null })
-        DataRow(stringResource(R.string.car_data_video), proj.video.ifBlank { null })
-        if (car.advertised.isNotEmpty()) {
-            Spacer(Modifier.height(8.dp))
-            Text(stringResource(R.string.car_data_advertised), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(car.advertised.map { it.name.removePrefix("SENSOR_") }.sorted().joinToString(", "),
-                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-    Spacer(Modifier.height(16.dp))
-    Section(stringResource(R.string.car_data_section_live)) {
-        DataRow(stringResource(R.string.car_data_driving), car.drivingStatus?.let { if (it.value == 0) stringResource(R.string.car_data_parked) else stringResource(R.string.car_data_moving) })
-        DataRow(stringResource(R.string.car_data_night), car.nightMode?.let { if (it.value) stringResource(R.string.car_data_night_on) else stringResource(R.string.car_data_night_off) })
-        DataRow(stringResource(R.string.car_data_speed), car.speed?.let { "%.0f km/h".format(it.value.metersPerSecond * 3.6f) })
-        DataRow(stringResource(R.string.car_data_cruise), car.speed?.value?.cruiseSetSpeed?.let { "$it" })
-        DataRow(stringResource(R.string.car_data_rpm), car.rpm?.let { "%.0f".format(it.value) })
-        DataRow(stringResource(R.string.car_data_gear), car.gearName)
-        DataRow(stringResource(R.string.car_data_parking_brake), onOff(car.parkingBrake?.value))
-        DataRow(stringResource(R.string.car_data_odometer), car.odometer?.let { o ->
-            "%.0f km".format(o.value.km) + (o.value.tripKm?.let { " · trip %.0f km".format(it) } ?: "") })
-        DataRow(stringResource(R.string.car_data_fuel), car.fuel?.let { f ->
-            listOfNotNull(f.value.levelPercent?.let { "$it%" }, f.value.rangeKm?.let { "$it km" }, if (f.value.low == true) stringResource(R.string.car_data_low) else null)
-                .joinToString(" · ").ifBlank { null } })
-        DataRow(stringResource(R.string.car_data_compass), car.compass?.let { "%.0f°".format(it.value.bearingDeg) })
-        DataRow(stringResource(R.string.car_data_satellites), car.satellites?.let { s -> "${s.value.inUse}" + (s.value.inView?.let { " / $it" } ?: "") })
-        DataRow(stringResource(R.string.car_data_environment), car.environment?.let { e ->
-            listOfNotNull(e.value.temperatureC?.let { "%.1f °C".format(it) }, e.value.pressureKpa?.let { "%.0f kPa".format(it) }, e.value.rain?.let { if (it > 0) stringResource(R.string.car_data_rain) else null })
-                .joinToString(" · ").ifBlank { null } })
-        DataRow(stringResource(R.string.car_data_climate), car.hvac?.let { h ->
-            listOfNotNull(h.value.targetC?.let { "→ %.0f °C".format(it) }, h.value.currentC?.let { "%.0f °C".format(it) }).joinToString(" · ").ifBlank { null } })
-        DataRow(stringResource(R.string.car_data_steering), car.deadReckoning?.value?.steeringAngleDeg?.let { "%.0f°".format(it) })
-        DataRow(stringResource(R.string.car_data_tyres), car.tirePressuresKpa?.let { t -> t.value.joinToString(" · ") { "%.0f".format(it) } + " kPa" })
-        DataRow(stringResource(R.string.car_data_doors), car.doors?.let { d ->
-            val open = buildList {
-                if (d.value.hoodOpen == true) add(stringResource(R.string.car_data_hood))
-                if (d.value.trunkOpen == true) add(stringResource(R.string.car_data_trunk))
-                repeat(d.value.doorsOpen.count { it }) { add(stringResource(R.string.car_data_door)) }
-            }
-            if (open.isEmpty()) stringResource(R.string.car_data_closed) else open.joinToString(", ") })
-        DataRow(stringResource(R.string.car_data_lights), car.lights?.let { l ->
-            listOfNotNull(l.value.headLights?.name?.lowercase(), l.value.turn?.takeIf { it != CarData.Turn.NONE }?.name?.lowercase(),
-                if (l.value.hazard == true) stringResource(R.string.car_data_hazard) else null).joinToString(" · ").ifBlank { null } })
-        DataRow(stringResource(R.string.car_data_passenger), yesNo(car.passengerPresent?.value))
-        DataRow(stringResource(R.string.car_data_toll), yesNo(car.tollCardPresent?.value))
-        DataRow(stringResource(R.string.car_data_accelerometer), car.accelerometer?.let { a -> xyz(a.value) }?.let { "$it m/s²" })
-        DataRow(stringResource(R.string.car_data_gyroscope), car.gyroscope?.let { g -> xyz(g.value) }?.let { "$it rad/s" })
-        DataRow(stringResource(R.string.car_data_dtc), dtcText(car.diagnostics?.value))
-    }
-    if (obdOn) {
-        Spacer(Modifier.height(16.dp))
-        Section(stringResource(R.string.obd_section)) {
-            net.prototux.aare.ui.car.obdDataLines(obdStatus, obd).forEach { (label, value) -> DataRow(label, value) }
-        }
-    }
-}
-
-private fun xyz(v: CarData.Vector3): String? =
-    listOf(v.x, v.y, v.z).let { if (it.all { c -> c == null }) null else it.joinToString(", ") { c -> c?.let { "%.2f".format(it) } ?: "–" } }
-
 @Composable
 private fun VehicleOverridesCard() {
     val ctx = LocalContext.current
@@ -2566,12 +2466,21 @@ private fun LogCard() {
     val settings = remember { Settings(ctx) }
     val log by DiagLog.lines.collectAsState()
     val title = stringResource(R.string.setup_section_connection_log)
-    // Writes every retained line to a file the user picks, to attach to a bug report.
+    val scope = rememberCoroutineScope()
+    // The system document provider can block. Keep file I/O away from the UI thread.
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
-        runCatching {
-            ctx.contentResolver.openOutputStream(uri)?.use { it.write(DiagLog.lines.value.joinToString("\n").toByteArray()) }
-        }.onFailure { Toast.makeText(ctx, it.message, Toast.LENGTH_SHORT).show() }
+        val snapshot = DiagLog.lines.value.toList()
+        scope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching {
+                    val redactor = net.prototux.aare.devlog.LogRedactor()
+                    val text = snapshot.joinToString("\n") { redactor.redact(it) }
+                    checkNotNull(ctx.contentResolver.openOutputStream(uri)).use { it.write(text.toByteArray(Charsets.UTF_8)) }
+                }
+            }
+            if (saved.isFailure) Toast.makeText(ctx, "Không lưu được nhật ký. Hãy chọn lại nơi lưu.", Toast.LENGTH_SHORT).show()
+        }
     }
     Section(title) {
         // Always shown, so the trace can be turned on before connecting.
@@ -2589,9 +2498,9 @@ private fun LogCard() {
                 // Copies every retained line, not only the ones shown above.
                 TextButton(onClick = {
                     ctx.getSystemService(ClipboardManager::class.java)
-                        ?.setPrimaryClip(ClipData.newPlainText(title, log.joinToString("\n")))
+                        ?.setPrimaryClip(ClipData.newPlainText(title, log.joinToString("\n") { net.prototux.aare.devlog.LogRedactor().redact(it) }))
                 }) { Text(stringResource(android.R.string.copy)) }
-                TextButton(onClick = { save.launch("aare-log.txt") }) { Text(stringResource(R.string.setup_log_save)) }
+                TextButton(onClick = { save.launch("VietAuto-nhat-ky.txt") }) { Text(stringResource(R.string.setup_log_save)) }
                 TextButton(onClick = { DiagLog.clear() }) { Text(stringResource(R.string.common_clear)) }
             }
         }
@@ -2607,6 +2516,7 @@ private fun LogCard() {
 @Composable
 private fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
     val ctx = LocalContext.current
+    val ctxResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var pendingImport by remember { mutableStateOf<Uri?>(null) }
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -2654,10 +2564,10 @@ private fun SettingsBackupCard(settings: Settings, onImported: () -> Unit) {
                         settings.restore(imported.values)
                         if (imported.skipped.isNotEmpty()) DiagLog.add("settings import skipped ${imported.skipped.size}: ${imported.skipped.joinToString(limit = 10)}")
                         if (imported.blocked.isNotEmpty()) DiagLog.add("settings import left blocked keys unchanged: ${imported.blocked.joinToString()}")
-                        val done = (if (imported.skipped.isEmpty()) ctx.getString(R.string.setup_backup_import_done)
-                        else ctx.getString(R.string.setup_backup_import_done_skipped, imported.skipped.size)) +
+                        val done = (if (imported.skipped.isEmpty()) ctxResources.getString(R.string.setup_backup_import_done)
+                        else ctxResources.getString(R.string.setup_backup_import_done_skipped, imported.skipped.size)) +
                             (if (imported.blocked.isEmpty()) ""
-                            else "\n" + ctx.getString(R.string.setup_backup_import_blocked, imported.blocked.joinToString()))
+                            else "\n" + ctxResources.getString(R.string.setup_backup_import_blocked, imported.blocked.joinToString()))
                         Toast.makeText(ctx, done, Toast.LENGTH_LONG).show()
                         onImported()
                     }
@@ -2682,14 +2592,14 @@ private fun CarButtonsCard(settings: Settings) {
         if (seen.isEmpty()) {
             Text(stringResource(R.string.setup_car_buttons_empty), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
         }
-        val ctx = LocalContext.current
+        val resources = androidx.compose.ui.platform.LocalResources.current
         // A readable name for each key ("Back", "Button 1"), the stored one ("KEYCODE_…") for the rest.
         val labelled = seen.map { (code, name) ->
             val res = carKeyLabelRes(code)
             code to when {
                 res == null -> name.removePrefix("KEYCODE_")
-                code in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16 -> ctx.getString(res, code - KeyEvent.KEYCODE_BUTTON_1 + 1)
-                else -> ctx.getString(res)
+                code in KeyEvent.KEYCODE_BUTTON_1..KeyEvent.KEYCODE_BUTTON_16 -> resources.getString(res, code - KeyEvent.KEYCODE_BUTTON_1 + 1)
+                else -> resources.getString(res)
             }
         }
         // Eleven actions don't fit a row of Choices: a drop-down each.

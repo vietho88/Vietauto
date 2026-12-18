@@ -84,6 +84,7 @@ private val PERMISSIONS = listOf(Manifest.permission.CALL_PHONE, Manifest.permis
 @Composable
 internal fun PhoneScreen(runtime: CarRuntime, modifier: Modifier) {
     val context = LocalContext.current
+    val contextResources = androidx.compose.ui.platform.LocalResources.current
     val driving = runtime.ui.drivingRestricted
     if (PERMISSIONS.any { context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
         Placeholder(stringResource(R.string.phone_permissions_placeholder), loading = false,
@@ -97,7 +98,7 @@ internal fun PhoneScreen(runtime: CarRuntime, modifier: Modifier) {
         while (true) { value = Calls.state(context) != TelephonyManager.CALL_STATE_IDLE; delay(1_500) }
     }
     LaunchedEffect(inCall) { if (!inCall) reload++ }
-    val callingTitle = context.getString(R.string.phone_notice_calling_title)
+    val callingTitle = contextResources.getString(R.string.phone_notice_calling_title)
     val call: (Callee) -> Unit = { c ->
         val voip = c.voip
         if (voip != null) {

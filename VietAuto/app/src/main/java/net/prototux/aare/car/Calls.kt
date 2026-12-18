@@ -25,6 +25,7 @@ object Calls {
     }
 
     fun answer(context: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
         runCatching { context.getSystemService(TelecomManager::class.java).acceptRingingCall() }
     }
 

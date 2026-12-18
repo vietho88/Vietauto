@@ -17,7 +17,7 @@ import net.prototux.aare.privileged.PrivilegedState
 @Composable
 internal fun rememberPrivileged(context: Context = LocalContext.current): PrivilegedState {
     // Read once on the first composition, so the first frame is already right.
-    remember { Privileged.refresh(context) }
+    remember(context) { Privileged.now(context) }
     DisposableEffect(Unit) {
         val watch = Privileged.watch(context)
         onDispose { watch.close() }

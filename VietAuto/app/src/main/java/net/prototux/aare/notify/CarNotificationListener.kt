@@ -378,7 +378,7 @@ class CarNotificationListener : NotificationListenerService() {
     private fun abandonSpeechFocus() {
         synchronized(speechLock) {
             val am = getSystemService(AudioManager::class.java)
-            speechFocus?.let { request -> speechFocus = null; runCatching { am?.abandonAudioFocusRequest(request) } }
+            speechFocus?.let { request -> speechFocus = null; runCatching { if (Build.VERSION.SDK_INT >= 26) am?.abandonAudioFocusRequest(request) } }
             speechFocusListener?.let { listener ->
                 speechFocusListener = null
                 @Suppress("DEPRECATION") runCatching { am?.abandonAudioFocus(listener) }
@@ -474,7 +474,7 @@ class CarNotificationListener : NotificationListenerService() {
          * update): ask for it again. Harmless when it's already connected.
          */
         fun rebind(context: Context) {
-            if (instance == null && Capability.NOTIFICATION_LISTENER.granted(context)) {
+            if (Build.VERSION.SDK_INT >= 24 && instance == null && Capability.NOTIFICATION_LISTENER.granted(context)) {
                 runCatching { requestRebind(ComponentName(context, CarNotificationListener::class.java)) }
             }
         }

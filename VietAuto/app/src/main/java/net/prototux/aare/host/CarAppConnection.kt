@@ -1,3 +1,6 @@
+// Android Auto host integration requires the AndroidX host-side contracts.
+@file:Suppress("RestrictedApi")
+
 package net.prototux.aare.host
 
 import android.Manifest

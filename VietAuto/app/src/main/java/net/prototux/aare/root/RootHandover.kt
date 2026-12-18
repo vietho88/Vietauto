@@ -116,7 +116,7 @@ object RootHandover {
             val handed = if (sent && awaitWhileAlive(got, p, timeoutS)) binder.get() else null
             if (handed == null) {
                 // Ended by itself (su said no, or the helper failed), or still running (no answer in time).
-                val exit = runCatching { if (p.waitFor(END_WAIT_MS, TimeUnit.MILLISECONDS)) p.exitValue() else null }.getOrNull()
+                val exit = runCatching { if (net.prototux.aare.privileged.waitForExit(p, END_WAIT_MS)) p.exitValue() else null }.getOrNull()
                 runCatching { p.outputStream.close() }
                 p.destroy()
                 // Ended: its output ends with it, so let the reader catch up before reading why.
@@ -171,7 +171,7 @@ object RootHandover {
         while (System.nanoTime() < deadline) {
             if (got.await(100, TimeUnit.MILLISECONDS)) return true
             // One more look: the broadcast may have come just as it ended.
-            if (!p.isAlive) return got.await(100, TimeUnit.MILLISECONDS)
+            if (!net.prototux.aare.privileged.processAlive(p)) return got.await(100, TimeUnit.MILLISECONDS)
         }
         return false
     }
