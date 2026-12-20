@@ -2,7 +2,9 @@
 
 ### Mở bảng lái
 
-Khi xe đỗ, chạm **⋮ → Bảng lái và nhạc** ở ô bạn muốn dùng. Nếu đã chọn ô **Đồng hồ & tốc độ** ở bản trước, ô đó được nâng cấp tự động.
+Khi xe đỗ, chạm **⋮** giữa màn hình hoặc **Ứng dụng** trên dock. Chọn ô cần đổi rồi chạm **Bảng lái và nhạc**.
+
+Trong **Đang chạy trên xe**, dấu ✓ cho biết ô đang chọn. Chạm **×** cạnh tên ứng dụng để đóng phiên trên xe và để trống ô đó. Nhạc hoặc dịch vụ trên điện thoại có thể tiếp tục chạy. Nút **×** cạnh thanh tìm kiếm chỉ đóng bảng chọn. Nếu đã chọn ô **Đồng hồ & tốc độ** ở bản trước, ô đó được nâng cấp tự động.
 
 Trên điện thoại, vào **Màn hình xe → Màn hình xe & ứng dụng → Maps + Bảng lái**. Nút này xuất hiện khi Google Maps có trong danh sách ứng dụng. Xác nhận để dùng Maps bên trái và bảng lái bên phải theo tỷ lệ 60/40. Thao tác thay bố cục hiện tại, giữ nguyên các tổ hợp đã lưu.
 
@@ -13,3 +15,4 @@ Trên điện thoại, vào **Màn hình xe → Màn hình xe & ứng dụng →
 - Cho phép VietAuto truy cập thông báo, sau đó phát nhạc trên điện thoại. Phiên nhạc tương thích cung cấp ảnh bìa, tên bài, nghệ sĩ, thời lượng và các nút điều khiển. Chạm ảnh bìa hoặc tên bài để mở rộng và thu gọn ở ô đủ lớn. Ô nhỏ dùng chế độ gọn.
 
 Ngắt kết nối xe trước khi cập nhật. Bản này chưa được thử trực tiếp trên xe.
+

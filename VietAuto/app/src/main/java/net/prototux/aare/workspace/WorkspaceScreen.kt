@@ -65,6 +65,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     // Hold just the chosen metadata until CarRuntime's asynchronous allow-list refresh.
     // A provisional entry is parked-only, never classified as a navigation app.
     // Manual reopen also resets this pane's automatic retry budget.
+    val running = remember { mutableStateMapOf<String, CarAppEntry>() }
     val reopens = remember { mutableStateMapOf<String, Int>() }
     val provisional = remember { mutableStateMapOf<String, CarAppEntry>() }
     var focusedPackage by remember { mutableStateOf<String?>(null) }
@@ -352,6 +353,12 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                         var launchPhase by remember(eligible) { mutableStateOf<LaunchPhase?>(null) }
                         val app = (apps[layer] ?: mountedApp)?.takeIf { eligible }
                         // Include already-mounted displays: a reused app will not emit STARTED again.
+                        DisposableEffect(app, launchPhase) {
+                            if (app != null && launchPhase == LaunchPhase.STARTED) running[app.packageName] = app
+                            onDispose {
+                                if (app != null && running[app.packageName] === app) running.remove(app.packageName)
+                            }
+                        }
                         if (preview != null && app != null) LaunchedEffect(preview, launchPhase) {
                             when (launchPhase) {
                                 LaunchPhase.STARTED -> { preview.started(app.packageName); finishPreset(preview) }
@@ -427,10 +434,9 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(stringResource(if (canEdit) R.string.workspace_tap_choose else R.string.workspace_empty),
-                                Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                                Modifier.padding(top = 64.dp), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                    // The overlay consumes only the corner button, not a full-width banner.
                     // The dock stays available and uses the exact same picker entry point.
                     if (canEdit && preview == null && !editing && pickerSlot == null && request == null) {
                         if (target == slot) Box(Modifier.fillMaxSize()
@@ -479,9 +485,6 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                                 }
                             }
                         }
-                        WorkspacePaneMenu(slot, Modifier.align(Alignment.TopEnd).padding(4.dp)) {
-                            openPicker(slot)
-                        }
                     }
                     // No partial touches to the old or the new app during handover.
                     if (request != null) Box(
@@ -493,6 +496,10 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                     }
                 }
             }
+        }
+        if (canEdit && preview == null && pending == null && !editing && pickerSlot == null && !layoutPicker) {
+            val active = zoom ?: focusedSlot.coerceIn(0, config.panes - 1)
+            WorkspacePaneMenu(active, Modifier.align(Alignment.Center)) { openPicker(active) }
         }
         if (layoutPicker && canEdit) WorkspaceLayoutOverlay(config,
             onSave = { save(it) }, onDismiss = { layoutPicker = false },
@@ -523,7 +530,20 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
             WorkspaceCarPicker(slot, catalog?.getOrNull().orEmpty(), onPick = { pkg ->
                 if (choosing == slot) selectPackage(slot, pkg)
             }, onDismiss = { dismissPicker() }, loading = catalog == null, error = catalog?.isFailure == true,
-                retry = { catalogGeneration++ }, reopen = reopen)
+                retry = { catalogGeneration++ }, reopen = reopen,
+                panes = config.packages.take(config.panes),
+                running = running.mapValues { it.value.label },
+                choosePane = { index -> if (choosing == slot && allowedNow()) {
+                    zoom = null
+                    choosing = index
+                } },
+                closePane = { index, pkg ->
+                    if (choosing == slot && allowedNow() && settings.workspace == config &&
+                        config.packages.getOrNull(index) == pkg && running.containsKey(pkg)) {
+                        zoom = null
+                        selectPackage(index, null)
+                    }
+                })
         }
     }
 }
@@ -544,3 +564,4 @@ private fun WorkspacePaneMenu(slot: Int, modifier: Modifier, onClick: () -> Unit
         }
     }
 }
+

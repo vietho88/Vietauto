@@ -53,6 +53,10 @@ internal fun WorkspaceCarPicker(
     error: Boolean,
     retry: () -> Unit,
     reopen: (() -> Unit)? = null,
+    panes: List<String?>,
+    running: Map<String, String>,
+    choosePane: (Int) -> Unit,
+    closePane: (Int, String) -> Unit,
 ) {
     var query by remember(slot) { mutableStateOf("") }
     var editing by remember(slot) { mutableStateOf(false) }
@@ -98,6 +102,33 @@ internal fun WorkspaceCarPicker(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (query.isBlank()) {
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text("Đang chạy trên xe · ${panes.count { it != null && it in running }}   •   Chọn ô để đổi ứng dụng",
+                            style = MaterialTheme.typography.titleMedium)
+                    }
+                    panes.forEachIndexed { index, pkg ->
+                        item {
+                            val live = pkg?.let { running[it] }
+                            val name = live ?: when (pkg) {
+                                null -> stringResource(R.string.workspace_empty)
+                                WorkspaceConfig.DASHBOARD -> stringResource(R.string.workspace_dashboard)
+                                else -> apps.firstOrNull { it.pkg == pkg }?.label ?: pkg
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.weight(1f)) {
+                                    val mark = if (index == slot) "✓ " else ""
+                                    PickerTile("${mark}Ô ${index + 1} · $name") { choosePane(index) }
+                                }
+                                if (live != null && pkg != null) {
+                                    RoundIcon(Icons.Rounded.Close, "Đóng $name trên xe", filled = false,
+                                        onClick = { closePane(index, pkg) })
+                                }
+                            }
+                        }
+                    }
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text("Ứng dụng cho ô ${slot + 1}", style = MaterialTheme.typography.titleMedium)
+                    }
                     if (reopen != null) item { PickerTile("Mở lại ô", onClick = reopen) }
                     item { PickerTile(stringResource(R.string.workspace_dashboard)) { onPick(WorkspaceConfig.DASHBOARD) } }
                     item { PickerTile(stringResource(R.string.workspace_empty)) { onPick(null) } }
@@ -133,3 +164,4 @@ private fun PickerTile(label: String, app: WorkspaceApp? = null, onClick: () -> 
         Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
+
