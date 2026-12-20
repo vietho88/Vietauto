@@ -56,6 +56,7 @@ internal fun DockHost(
     modifier: Modifier = Modifier,
     holdOpen: Boolean = false,
     layoutEditing: Boolean = false,
+    runningCount: Int = 0,
     onPosition: (Float, Float) -> Unit,
     onAction: (DockEntry) -> Unit,
     music: (@Composable (Modifier) -> Unit)? = null,
@@ -112,7 +113,7 @@ internal fun DockHost(
                     DockPosition.LEFT -> IntOffset((-travel * progress).roundToInt(), 0)
                     DockPosition.RIGHT -> IntOffset((travel * progress).roundToInt(), 0)
                 }
-                DockStrip(c, apps, layoutEditing, Modifier.align(alignment).offset { offset }.then(
+                DockStrip(c, apps, layoutEditing, runningCount, Modifier.align(alignment).offset { offset }.then(
                     if (c.position.vertical) Modifier.width(dockThickness).fillMaxHeight() else Modifier.height(dockThickness).fillMaxWidth())
                     .pointerInput(Unit) {
                         try { awaitPointerEventScope {
@@ -177,7 +178,7 @@ internal fun DockHost(
 }
 
 @Composable
-private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boolean, modifier: Modifier, music: (@Composable (Modifier) -> Unit)?, onAction: (DockEntry) -> Unit) {
+private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boolean, runningCount: Int, modifier: Modifier, music: (@Composable (Modifier) -> Unit)?, onAction: (DockEntry) -> Unit) {
     val (start, end) = config.groups
     val vertical = config.position.vertical
     val colors = MaterialTheme.colorScheme
@@ -210,7 +211,13 @@ private fun DockStrip(config: DockConfig, apps: List<WorkspaceApp>, editing: Boo
                         val iconSize = config.size.icon.dp * LocalCarControlScale.current.coerceIn(1f, 1.15f)
                         if (dark) Icon(Icons.Rounded.WbSunny, null, Modifier.size(iconSize), tint = colors.onPrimaryContainer)
                         else if (entry.kind == DockKind.LAYOUT && editing) Icon(Icons.Rounded.Check, null, Modifier.size(iconSize), tint = colors.primary)
-                        else DockEntryIcon(entry, apps, iconSize)
+                        else if (entry.kind == DockKind.RUNNING) Box(contentAlignment = Alignment.Center) {
+                            DockEntryIcon(entry, apps, iconSize)
+                            Box(Modifier.align(Alignment.TopEnd).offset(x = 7.dp, y = (-3).dp).size(17.dp)
+                                .background(colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+                                Text("$runningCount", color = colors.onPrimary, fontSize = 12.sp, lineHeight = 14.sp, fontWeight = FontWeight.Bold)
+                            }
+                        } else DockEntryIcon(entry, apps, iconSize)
                         if (!config.rounded && config.size != DockSize.SMALL) Text(label,
                             color = colors.onSurface, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }

@@ -36,6 +36,7 @@ internal val DockBackground.labelRes get() = when (this) {
 }
 internal val DockKind.labelRes get() = when (this) {
     DockKind.BACK -> R.string.dock_back; DockKind.APPS -> R.string.dock_apps
+    DockKind.RUNNING -> R.string.dock_running
     DockKind.LAYOUT -> R.string.dock_layout; DockKind.HOME -> R.string.dock_home
     DockKind.COMMUTE -> R.string.workspace_preset_commute; DockKind.TRIP -> R.string.workspace_preset_trip
     DockKind.APP -> R.string.dock_add_app; DockKind.PRESET -> R.string.dock_combo_title
@@ -44,6 +45,7 @@ internal val DockKind.labelRes get() = when (this) {
     DockKind.DIVIDER -> R.string.dock_divider
 }
 internal val DockKind.icon: ImageVector get() = when (this) {
+    DockKind.RUNNING -> Icons.Rounded.FilterNone
     DockKind.BACK -> Icons.AutoMirrored.Rounded.ArrowBack
     DockKind.APPS, DockKind.APP -> Icons.Rounded.Apps
     DockKind.LAYOUT -> Icons.Rounded.SpaceDashboard

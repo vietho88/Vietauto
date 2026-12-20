@@ -103,7 +103,7 @@ internal fun WorkspaceCarPicker(
             ) {
                 if (query.isBlank()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        Text("Đang chạy trên xe · ${panes.count { it != null && it in running }}   •   Chọn ô để đổi ứng dụng",
+                        Text("Chọn ô để đổi ứng dụng",
                             style = MaterialTheme.typography.titleMedium)
                     }
                     panes.forEachIndexed { index, pkg ->
@@ -119,7 +119,7 @@ internal fun WorkspaceCarPicker(
                                     val mark = if (index == slot) "✓ " else ""
                                     PickerTile("${mark}Ô ${index + 1} · $name") { choosePane(index) }
                                 }
-                                if (live != null && pkg != null) {
+                                if (live != null) {
                                     RoundIcon(Icons.Rounded.Close, "Đóng $name trên xe", filled = false,
                                         onClick = { closePane(index, pkg) })
                                 }

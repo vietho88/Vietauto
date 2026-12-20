@@ -34,6 +34,7 @@
     <string name="dock_add_app">Thêm ứng dụng</string>
     <string name="dock_add_combo">Thêm tổ hợp</string>
     <string name="dock_back">Quay lại</string>
+    <string name="dock_running">Ứng dụng đang chạy</string>
     <string name="dock_apps">Danh sách ứng dụng</string>
     <string name="dock_layout">Chọn bố cục</string>
     <string name="dock_home">Trang chủ</string>

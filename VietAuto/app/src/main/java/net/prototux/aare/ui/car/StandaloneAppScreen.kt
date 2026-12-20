@@ -84,6 +84,7 @@ internal fun StandaloneAppScreen(
     onPhase: ((LaunchPhase) -> Unit)? = null,
     /** The workspace supplies its own compact controls instead of this banner. */
     showPhoneAppLabel: Boolean = true,
+    previewView: java.util.concurrent.atomic.AtomicReference<TextureView?>? = null,
 ) {
     val context = LocalContext.current
     val model = remember(packageName) { LaunchModel() }
@@ -146,7 +147,7 @@ internal fun StandaloneAppScreen(
             CursorPane(Modifier.fillMaxSize()) {
                 LaunchedAppSurface(model, session, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
                     start = { helper, surface, w, h -> helper.keyboardInCar(!runtime.ui.drivingRestricted); helper.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake) },
-                    resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly)
+                    resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly, previewView = previewView)
             }
             if (showPhoneAppLabel) {
                 // A quiet reminder that this isn't an Android Auto app.
@@ -210,6 +211,7 @@ internal fun LaunchedAppSurface(
     /** Hand a new surface to the app already running on its display instead of starting it again. */
     resumeAfterDrive: Boolean = false,
     audioOnly: Boolean = false,
+    previewView: java.util.concurrent.atomic.AtomicReference<TextureView?>? = null,
 ) {
     // This surface's number: what a view that outlived it sends still belongs to it, not to the next.
     val number = remember(model) { AtomicInteger() }
@@ -225,6 +227,7 @@ internal fun LaunchedAppSurface(
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { ctx ->
             TextureView(ctx).apply {
+                previewView?.set(this)
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     // A new Surface at each callback: the session releases it when the next one replaces it.
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
@@ -246,6 +249,7 @@ internal fun LaunchedAppSurface(
                 }
             }
         },
+        onRelease = { previewView?.compareAndSet(it, null) },
         modifier = modifier,
     )
     // Forward the car's touches to the launched app's display (single pointer for now).

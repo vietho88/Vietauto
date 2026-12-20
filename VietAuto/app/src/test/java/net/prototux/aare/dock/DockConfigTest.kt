@@ -7,6 +7,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class DockConfigTest {
+    @Test fun runningButtonMigratesOnce() {
+        val old = DockConfig().remove("running")
+        val legacy = JSONObject(old.toJson()).put("utilitiesVersion", 1)
+        assertEquals(DockConfig(), DockConfig.parse(legacy.toString()))
+        assertEquals(old, DockConfig.parse(old.toJson()))
+    }
+
     @Test fun oldDockGetsBothUtilitiesOnceAndCanRemoveOrMoveThem() {
         val old = DockConfig(entries = DockConfig.defaults().filterNot { it.kind in listOf(DockKind.CLOCK, DockKind.AMOLED) })
         val json = JSONObject(old.toJson()).apply { remove("utilitiesVersion") }
@@ -30,7 +37,7 @@ class DockConfigTest {
 
     @Test fun draggingAnItemAcrossTheDividerMovesGroupsWithoutLosingEntries() {
         val c = DockConfig()
-        val moved = c.move("apps", 2)
+        val moved = c.move("apps", 3)
         assertFalse(moved.groups.first.any { it.id == "apps" })
         assertTrue(moved.groups.second.any { it.id == "apps" })
         assertEquals(c.entries.map { it.id }.toSet(), moved.entries.map { it.id }.toSet())
@@ -38,7 +45,7 @@ class DockConfigTest {
 
     @Test fun draggingTheDividerReassignsTheBoundary() {
         val c = DockConfig().move("divider", -1)
-        assertEquals(listOf("back", "apps"), c.groups.first.map { it.id })
+        assertEquals(listOf("back", "apps", "running"), c.groups.first.map { it.id })
         assertEquals("layout", c.groups.second.first().id)
     }
 

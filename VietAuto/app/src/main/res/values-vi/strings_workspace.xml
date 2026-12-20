@@ -5,7 +5,7 @@
     <string name="workspace_resize_hint">Kéo thanh giữa các ô để đổi kích thước. Chạm ô để chọn ứng dụng.</string>
     <string name="workspace_reset_sizes">Đặt lại khung</string>
     <string name="workspace_change_app">Đổi ứng dụng</string>
-    <string name="workspace_tap_choose">Chạm để chọn ứng dụng</string>
+    <string name="workspace_tap_choose">＋ Mở ứng dụng</string>
     <string name="workspace_search_apps">Tìm ứng dụng trên điện thoại</string>
     <string name="workspace_apps_loading">Đang đọc ứng dụng…</string>
     <string name="workspace_apps_error">Chưa đọc được danh sách ứng dụng. Đóng rồi mở lại để thử lại.</string>

@@ -1,9 +1,9 @@
 {
-  "version": "1.0.1",
-  "page": "https://github.com/vietho88/Vietauto/releases/tag/v1.0.1",
-  "notes": "# VietAuto 1.0.1\n\nKhi xe đỗ, chạm **Ứng dụng** trên dock hoặc nút **⋮** ở giữa màn hình để xem các phiên ứng dụng đang chạy trên xe.\n\n- Chọn ô muốn thay đổi, sau đó tìm hoặc chọn ứng dụng. Dấu ✓ đánh dấu ô đang chọn.\n- Chạm **×** bên cạnh tên ứng dụng để đóng phiên trên xe và để trống ô. Nhạc và dịch vụ trên điện thoại có thể tiếp tục chạy.\n\nNgắt kết nối xe trước khi cập nhật. Chưa thử trực tiếp trên xe.\n",
-  "apk": "https://github.com/vietho88/Vietauto/releases/download/v1.0.1/VietAuto-1.0.1.apk",
-  "name": "VietAuto-1.0.1.apk",
-  "size": 31102154,
-  "sha256": "28fb6467654f22f54218942ff17d2835744c3130d782d2f54bc9bbea2f1a1cad"
+  "version": "1.0.2",
+  "page": "https://github.com/vietho88/Vietauto/releases/tag/v1.0.2",
+  "notes": "# VietAuto 1.0.2\n\nKhi xe đỗ, chạm **Ứng dụng đang chạy** trên dock để xem số phiên và ảnh thu nhỏ. Chạm ảnh để chọn ô, **×** để đóng một phiên hoặc **Đóng tất cả** để đóng các phiên đang chạy trên xe. Nếu không lấy được ảnh, thẻ sẽ hiện biểu tượng hoặc chữ cái đầu.\n\n- Nút **•••** nằm giữa mép trên từng ô và tự mờ sau 3 giây. Chạm để đổi hoặc đóng ứng dụng. Khi chia màn hình, bạn có thể phóng to, thu nhỏ hoặc đổi vị trí các ô.\n- Chạm đúp **•••** để phóng to hoặc thu nhỏ. Kéo sang ô khác để đổi chỗ.\n- Nút **Danh sách ứng dụng** cho phép chọn ô, tìm và mở ứng dụng. Đã sửa lỗi chọn ô và nút **×** trong danh sách.\n- Đóng phiên để trống ô và giữ nguyên bố cục. Nhạc và dịch vụ trên điện thoại có thể tiếp tục chạy.\n\nDock cũ được thêm nút mới nếu còn chỗ. Nếu đã đủ 32 nút, hãy bỏ một nút và thêm **Ứng dụng đang chạy** trong cài đặt dock.\n\nNgắt kết nối xe trước khi cập nhật. Chưa thử trực tiếp trên xe.\n",
+  "apk": "https://github.com/vietho88/Vietauto/releases/download/v1.0.2/VietAuto-1.0.2.apk",
+  "name": "VietAuto-1.0.2.apk",
+  "size": 41199277,
+  "sha256": "9f585f0f7f0ef28c599ba08a00bd435c0e63913ca45919315b5ddaadc42edc97"
 }

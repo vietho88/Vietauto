@@ -4,6 +4,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class WorkspaceSwitchTest {
+    @Test fun topControlsAvoidHorizontalDividers() {
+        val rows = WorkspaceConfig(panes = 3, layout = "rows").tree()
+        org.junit.Assert.assertEquals(listOf(false, true, true), (0..2).map { rows.hasDividerAbove(it) })
+        val columns = WorkspaceConfig(panes = 3, layout = "columns").tree()
+        org.junit.Assert.assertFalse((0..2).any { columns.hasDividerAbove(it) })
+    }
+
+    @Test fun closeOnlyMatchingVisibleSessions() {
+        val config = WorkspaceConfig(panes = 2, packages = listOf("one", "two", "hidden", null))
+        org.junit.Assert.assertNull(config.withoutSessions(mapOf(0 to "old", 1 to "two")))
+        org.junit.Assert.assertNull(config.withoutSessions(mapOf(2 to "hidden")))
+        val next = config.withoutSessions(mapOf(0 to "one", 1 to "two"))!!
+        org.junit.Assert.assertEquals(listOf(null, null, "hidden", null), WorkspaceConfig.parse(next.toJson()).packages)
+        org.junit.Assert.assertEquals("two", config.withoutSessions(mapOf(0 to "one"))!!.packages[1])
+    }
+
     private val original = WorkspaceConfig(packages = listOf("left", "right", "hidden", null))
     private val keys = List(4) { "slot$it" }
 

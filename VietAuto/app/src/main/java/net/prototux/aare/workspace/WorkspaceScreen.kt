@@ -17,7 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +25,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -66,6 +67,10 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     // A provisional entry is parked-only, never classified as a navigation app.
     // Manual reopen also resets this pane's automatic retry budget.
     val running = remember { mutableStateMapOf<String, CarAppEntry>() }
+    val views = remember { mutableMapOf<String, java.util.concurrent.atomic.AtomicReference<android.view.TextureView?>>() }
+    var overview by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf<Int?>(null) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
     val reopens = remember { mutableStateMapOf<String, Int>() }
     val provisional = remember { mutableStateMapOf<String, CarAppEntry>() }
     var focusedPackage by remember { mutableStateOf<String?>(null) }
@@ -91,6 +96,8 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     val bounds = remember { mutableMapOf<Int, Rect>() }
     LaunchedEffect(config, canEdit, choosing, pending, presetChange, layoutPicker) {
         zoom = null
+        menu = null
+        if (!canEdit || choosing != null) overview = false
         target = null
     }
     val pickerSlot = choosing?.takeIf { canEdit && it in 0 until config.panes }
@@ -147,6 +154,8 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
         }
         val back: () -> Boolean = {
             when {
+                overview -> { overview = false; true }
+                menu != null -> { menu = null; true }
                 presetChange != null -> { cancelPreset(); true }
                 choosing != null -> { dismissPicker(); true }
                 pending != null -> { cancelLaunch(); true }
@@ -226,8 +235,8 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     val staging = pending?.takeIf { it.valid(pending, config, canEdit) }
     // Recheck both the current catalogue and the live allow-list on tap and commit.
     // No preset is permitted to grant access to an app, even if it used to be allowed.
-    fun allowedNow() = !runtime.ui.drivingRestricted && settings.standaloneApps &&
-        Privileged.now(context).appLauncher && choosing == null && pending == null && !editing
+    fun allowedNow(picker: Int? = null) = !runtime.ui.drivingRestricted && settings.standaloneApps &&
+        Privileged.now(context).appLauncher && choosing == picker && pending == null && !editing
     fun installedNow() = runtime.ui.apps.filter { it.kind == CarAppKind.STANDALONE }.map { it.packageName }.toSet()
     fun finishPreset(change: WorkspacePresetChange, failed: Boolean = false) {
         if (change !== presetChange) return
@@ -290,9 +299,22 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
         }
     }
     val shownConfig = preview?.after ?: config
-    Box(modifier.background(MaterialTheme.colorScheme.background)) {
+    val sessions = config.packages.take(config.panes).mapIndexedNotNull { index, pkg ->
+        pkg?.let { running[it] }?.let { index to it }
+    }.toMap()
+    fun closeSessions(expected: Map<Int, String>, picker: Int? = null) {
+        if (!allowedNow(picker) || presetChange != null || config != settings.workspace) return
+        val next = config.withoutSessions(expected) ?: return
+        choosing = null
+        menu = null
+        zoom = null
+        // Removing each keyed layer disposes its LaunchSession and cancels its retry effect.
+        save(next)
+    }
+    Box(modifier.onGloballyPositioned { origin = it.boundsInRoot().topLeft }
+        .background(MaterialTheme.colorScheme.background)) {
         val dockApps = catalog?.getOrNull() ?: apps.values.map { WorkspaceApp(it.packageName, it.label, it.icon) }
-        DockHost(dock, dockApps, Modifier.fillMaxSize(), holdOpen = editing || layoutPicker || pickerSlot != null, layoutEditing = editing,
+        DockHost(dock, dockApps, Modifier.fillMaxSize(), runningCount = sessions.size, holdOpen = editing || layoutPicker || pickerSlot != null, layoutEditing = editing,
             music = { mod -> DockMusicWidget(mod, dock.position.vertical) { pkg ->
                 if (dockApps.any { it.pkg == pkg }) selectPackage(focusedSlot, pkg)
                 else runtime.notice("Thẻ nhạc", "Hãy mở YouTube Music hoặc Spotify trên điện thoại và cho phép VietAuto truy cập thông báo.")
@@ -308,6 +330,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                     DockKind.CLOCK -> Unit
                     DockKind.BACK -> runtime.back()
                     DockKind.HOME -> { cancelLaunch(); cancelPreset(); runtime.ui.screen = CarScreen.Dashboard }
+                    DockKind.RUNNING -> if (canEdit && allowedNow() && presetChange == null) overview = true
                     DockKind.APPS -> openPicker(slot)
                     DockKind.LAYOUT -> if (canEdit && choosing == null && presetChange == null) { cancelLaunch(); if (editing) editing = false else layoutPicker = true }
                     DockKind.APP -> {
@@ -329,7 +352,8 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 else { path, weights ->
                     if (!runtime.ui.drivingRestricted) save(config.resize(path, weights))
                 }
-            WorkspaceGeometry(shownConfig.tree(), paneArea, gap = 0.dp, zoom = zoom,
+            val tree = shownConfig.tree()
+            WorkspaceGeometry(tree, paneArea, gap = 0.dp, zoom = zoom,
                 onResize = resize, paneKeys = preview?.paneKeys(paneKeys) ?: paneKeys) { slot, mod ->
                 val pkg = shownConfig.packages[slot]
                 val touchedPackage by rememberUpdatedState(pkg)
@@ -405,10 +429,15 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                             key(generation) {
                                 // Distinct Shizuku tags shield a replacement from a late old release.
                                 val helperKey = remember { "workspace:$layer:${java.util.UUID.randomUUID()}" }
+                                val view = remember { java.util.concurrent.atomic.AtomicReference<android.view.TextureView?>() }
+                                DisposableEffect(app.packageName) {
+                                    views[app.packageName] = view
+                                    onDispose { if (views[app.packageName] === view) views.remove(app.packageName) }
+                                }
                                 StandaloneAppScreen(runtime, shown != StandaloneDisplay.SHOWN, app.packageName,
                                     Modifier.fillMaxSize(), audioOnly = shown == StandaloneDisplay.AUDIO_ONLY,
                                     appId = "workspace:$layer", helperKey = helperKey,
-                                    showPhoneAppLabel = false,
+                                    showPhoneAppLabel = false, previewView = view,
                                     onPhase = { phase ->
                                         mountedApp = app
                                         launchPhase = phase
@@ -434,20 +463,36 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                             contentAlignment = Alignment.Center,
                         ) {
                             Text(stringResource(if (canEdit) R.string.workspace_tap_choose else R.string.workspace_empty),
-                                Modifier.padding(top = 64.dp), style = MaterialTheme.typography.bodyMedium)
+                                Modifier.padding(8.dp), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                    // The dock stays available and uses the exact same picker entry point.
+                    // Keep the handle inside this pane so it follows resize and zoom.
                     if (canEdit && preview == null && !editing && pickerSlot == null && request == null) {
                         if (target == slot) Box(Modifier.fillMaxSize()
                             .background(MaterialTheme.colorScheme.primary.copy(alpha = .18f))
                             .border(3.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)))
-                        if (config.panes > 1 && pending == null && presetChange == null) {
-                            Box(Modifier.align(Alignment.TopCenter).size(72.dp, 36.dp)
-                                .semantics { contentDescription = "Chạm đúp để phóng to hoặc thu lại, kéo để đổi ô" }
-                                .pointerInput(slot, config) {
-                                    detectTapGestures(onDoubleTap = {
-                                        if (!runtime.ui.drivingRestricted) {
+                        if (pending == null && presetChange == null && !layoutPicker) {
+                            var faded by remember { mutableStateOf(false) }
+                            LaunchedEffect(menu, zoom, pkg) {
+                                faded = false
+                                delay(3000)
+                                faded = true
+                            }
+                            val scale = LocalCarControlScale.current.coerceAtLeast(1f)
+                            fun showMenu() {
+                                if (allowedNow() && settings.workspace == config) menu = slot
+                            }
+                            // A horizontal resize target extends 24 dp into the lower pane.
+                            val inset = if (zoom == null && tree.hasDividerAbove(slot)) 24.dp else 0.dp
+                            Box(Modifier.align(Alignment.TopCenter).padding(top = inset).size(72.dp * scale, 48.dp * scale)
+                                .semantics {
+                                    contentDescription = "Tùy chọn ô ${slot + 1}"
+                                    onClick { showMenu(); true }
+                                }
+                                .pointerInput(slot, config, zoom) {
+                                    detectTapGestures(onTap = { showMenu() }, onDoubleTap = {
+                                        if (config.panes == 1) showMenu()
+                                        else if (allowedNow()) {
                                             focusedSlot = slot
                                             focusedPackage = config.packages[slot]
                                             zoom = if (zoom == slot) null else slot
@@ -459,7 +504,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                                     var point = Offset.Zero
                                     detectDragGestures(
                                         onDragStart = { down ->
-                                            point = (bounds[slot]?.topCenter ?: Offset.Zero) + down - Offset(size.width / 2f, 0f)
+                                            point = (bounds[slot]?.topCenter ?: Offset.Zero) + down - Offset(size.width / 2f, -inset.toPx())
                                         },
                                         onDragCancel = { target = null },
                                         onDragEnd = {
@@ -478,10 +523,11 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                                         target = (0 until config.panes).firstOrNull { bounds[it]?.contains(point) == true }
                                     }
                                 }, contentAlignment = Alignment.Center) {
-                                Box(Modifier.size(48.dp, 12.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
+                                Box(Modifier.size(50.dp * scale, 22.dp * scale)
+                                    .alpha(if (faded && menu != slot) .55f else .9f)
+                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape),
                                     contentAlignment = Alignment.Center) {
-                                    Box(Modifier.size(30.dp, 4.dp).background(if (zoom == slot) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant, CircleShape))
+                                    Icon(Icons.Rounded.MoreHoriz, null, tint = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
                         }
@@ -497,10 +543,6 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 }
             }
         }
-        if (canEdit && preview == null && pending == null && !editing && pickerSlot == null && !layoutPicker) {
-            val active = zoom ?: focusedSlot.coerceIn(0, config.panes - 1)
-            WorkspacePaneMenu(active, Modifier.align(Alignment.Center)) { openPicker(active) }
-        }
         if (layoutPicker && canEdit) WorkspaceLayoutOverlay(config,
             onSave = { save(it) }, onDismiss = { layoutPicker = false },
             onResize = { layoutPicker = false; editing = true })
@@ -514,6 +556,42 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
             contentAlignment = Alignment.Center,
         ) {
             Text(stringResource(R.string.workspace_preset_starting), Modifier.padding(12.dp))
+        }
+        if (canEdit && overview) RunningApps(sessions, views,
+            dismiss = { overview = false },
+            select = { slot ->
+                if (allowedNow() && settings.workspace == config) {
+                    focusedSlot = slot
+                    focusedPackage = config.packages[slot]
+                    overview = false
+                }
+            }, close = { closeSessions(it) })
+        if (canEdit && !editing && pending == null && preview == null) menu?.let { slot ->
+            val anchor = bounds[slot]?.topCenter ?: return@let
+            val pkg = config.packages.getOrNull(slot)
+            val inset = if (zoom == null && config.tree().hasDividerAbove(slot)) 24.dp else 0.dp
+            val anchorOffset = with(androidx.compose.ui.platform.LocalDensity.current) { Offset(0f, inset.toPx()) }
+            PaneActions(anchor - origin + anchorOffset, slot, config.panes, zoom == slot, pkg != null,
+                dismiss = { menu = null },
+                change = { menu = null; openPicker(slot) },
+                expand = {
+                    menu = null
+                    if (allowedNow()) {
+                        focusedSlot = slot
+                        focusedPackage = pkg
+                        zoom = if (zoom == slot) null else slot
+                    }
+                },
+                swap = { other ->
+                    menu = null
+                    if (allowedNow() && config == settings.workspace && slot in 0 until config.panes && other in 0 until config.panes) {
+                        paneKeys = paneKeys.exchange(slot, other)
+                        focusedSlot = other
+                        focusedPackage = pkg
+                        save(config.copy(packages = config.packages.exchange(slot, other)))
+                    }
+                },
+                close = { if (pkg != null) closeSessions(mapOf(slot to pkg)) })
         }
         // Keep surfaces mounted underneath the car picker, without creating a separate window.
         pickerSlot?.let { slot ->
@@ -533,35 +611,13 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 retry = { catalogGeneration++ }, reopen = reopen,
                 panes = config.packages.take(config.panes),
                 running = running.mapValues { it.value.label },
-                choosePane = { index -> if (choosing == slot && allowedNow()) {
+                choosePane = { index -> if (allowedNow(slot) && settings.workspace == config) {
                     zoom = null
                     choosing = index
                 } },
                 closePane = { index, pkg ->
-                    if (choosing == slot && allowedNow() && settings.workspace == config &&
-                        config.packages.getOrNull(index) == pkg && running.containsKey(pkg)) {
-                        zoom = null
-                        selectPackage(index, null)
-                    }
+                    closeSessions(mapOf(index to pkg), picker = slot)
                 })
         }
     }
 }
-
-/** A small visible chip on a car-sized focus/touch target. */
-@Composable
-private fun WorkspacePaneMenu(slot: Int, modifier: Modifier, onClick: () -> Unit) {
-    val scale = LocalCarControlScale.current.coerceAtLeast(1f)
-    val colors = MaterialTheme.colorScheme
-    val description = stringResource(R.string.workspace_slot_label, slot + 1, stringResource(R.string.workspace_change_app))
-    Box(
-        modifier.size(48.dp * scale).carClickable(CircleShape, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(Modifier.size(34.dp * scale).background(colors.surfaceContainerHigh, CircleShape),
-            contentAlignment = Alignment.Center) {
-            Icon(Icons.Rounded.MoreVert, description, Modifier.size(24.dp * scale), tint = colors.onSurface)
-        }
-    }
-}
-

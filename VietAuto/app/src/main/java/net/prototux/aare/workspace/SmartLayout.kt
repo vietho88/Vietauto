@@ -14,3 +14,11 @@ internal fun equalPair(weights: List<Float>, boundary: Int): List<Float> {
 internal fun <T> List<T>.exchange(a: Int, b: Int): List<T> =
     if (a == b || a !in indices || b !in indices) this
     else toMutableList().also { it[a] = this[b]; it[b] = this[a] }
+
+internal fun WorkspaceNode.hasDividerAbove(slot: Int): Boolean = when (this) {
+    is WorkspaceNode.Pane -> false
+    is WorkspaceNode.Group -> {
+        val index = children.indexOfFirst { it.includes(slot) }
+        index >= 0 && ((!horizontal && index > 0) || children[index].hasDividerAbove(slot))
+    }
+}

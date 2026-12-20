@@ -38,3 +38,9 @@ internal class WorkspaceSwitch(val before: WorkspaceConfig, val slot: Int, val t
         const val TIMEOUT_MS = 12_000L
     }
 }
+
+/** A stale close action must never clear an app that has since replaced the displayed one. */
+internal fun WorkspaceConfig.withoutSessions(expected: Map<Int, String>): WorkspaceConfig? {
+    if (expected.isEmpty() || expected.any { (slot, pkg) -> slot !in 0 until panes || packages[slot] != pkg }) return null
+    return copy(packages = packages.mapIndexed { index, pkg -> if (index in expected) null else pkg })
+}

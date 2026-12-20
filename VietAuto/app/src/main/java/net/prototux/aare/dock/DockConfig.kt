@@ -12,7 +12,7 @@ enum class DockPosition { BOTTOM, TOP, LEFT, RIGHT;
 enum class DockSize(val extent: Int, val icon: Int) { SMALL(48, 24), MEDIUM(52, 26), LARGE(58, 30), EXTRA_LARGE(64, 32) }
 enum class DockBackground { SOLID, GLASS, TRANSPARENT }
 enum class DockMode { PINNED, AUTO_HIDE, FLOATING }
-enum class DockKind { BACK, APPS, LAYOUT, HOME, COMMUTE, TRIP, APP, PRESET, DIVIDER, AMOLED, CLOCK }
+enum class DockKind { BACK, APPS, RUNNING, LAYOUT, HOME, COMMUTE, TRIP, APP, PRESET, DIVIDER, AMOLED, CLOCK }
 
 data class DockEntry(
     val id: String = UUID.randomUUID().toString(),
@@ -89,7 +89,7 @@ data class DockConfig(
     fun remove(id: String) = copy(entries = entries.filterNot { it.id == id && it.kind != DockKind.DIVIDER }).normalized()
 
     fun toJson(): String = normalized().let { c -> JSONObject()
-        .put("utilitiesVersion", 1).put("enabled", c.enabled).put("position", c.position.name).put("size", c.size.name)
+        .put("utilitiesVersion", 2).put("enabled", c.enabled).put("position", c.position.name).put("size", c.size.name)
         .put("background", c.background.name).put("rounded", c.rounded).put("centered", c.centered).put("musicWidget", c.musicWidget)
         .put("mode", c.mode.name).put("x", c.floatX.toDouble()).put("y", c.floatY.toDouble())
         .put("entries", JSONArray().also { array -> c.entries.forEach { e -> array.put(JSONObject()
@@ -101,7 +101,7 @@ data class DockConfig(
         const val HIDE_AFTER_MS = 5_000L
         fun validPackage(pkg: String?) = pkg != null && pkg.length <= 250 && pkg.matches(Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+"))
         fun defaults() = listOf(DockEntry("back", DockKind.BACK), DockEntry("apps", DockKind.APPS),
-            DockEntry("layout", DockKind.LAYOUT), DockEntry("divider", DockKind.DIVIDER),
+            DockEntry("running", DockKind.RUNNING), DockEntry("layout", DockKind.LAYOUT), DockEntry("divider", DockKind.DIVIDER),
             DockEntry("amoled", DockKind.AMOLED), DockEntry("clock", DockKind.CLOCK), DockEntry("commute", DockKind.COMMUTE), DockEntry("trip", DockKind.TRIP), DockEntry("home", DockKind.HOME))
         fun parse(json: String?): DockConfig = runCatching {
             if (json == null || json.length > 96 * 1024) return DockConfig()
@@ -121,6 +121,12 @@ data class DockConfig(
                     if (upgraded.count { it.kind != DockKind.DIVIDER } >= 32) break
                     if (upgraded.none { it.kind == entry.kind || it.id == entry.id }) upgraded.add(index++, entry)
                 }
+            }
+            if (o.optInt("utilitiesVersion") < 2 && upgraded.none { it.kind == DockKind.RUNNING } &&
+                upgraded.count { it.kind != DockKind.DIVIDER } < 32) {
+                val index = upgraded.indexOfFirst { it.kind == DockKind.APPS } + 1
+                val id = generateSequence("running") { "_$it" }.first { key -> upgraded.none { it.id == key } }
+                upgraded.add(index, DockEntry(id, DockKind.RUNNING))
             }
             DockConfig(o.optBoolean("enabled", true), pick(o, "position", DockPosition.BOTTOM),
                 pick(o, "size", DockSize.MEDIUM), pick(o, "background", DockBackground.SOLID),
