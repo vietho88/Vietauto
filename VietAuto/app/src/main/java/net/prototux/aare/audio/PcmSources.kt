@@ -74,6 +74,7 @@ object CaptureMethods {
             shizukuAllowed = privileged.shizukuReady,
             adb = privileged.adb,
             consent = playbackConsent,
+            recordAudio = context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED,
         )
 
     private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
@@ -86,7 +87,8 @@ object CaptureMethods {
             privileged = Capability.PRIVILEGED_AUDIO.granted(context),
             shizuku = p.audioShizuku,
             root = p.audioRoot,
-            playbackCapture = playbackConsent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+            playbackCapture = playbackConsent && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED,
         )
     }
 
@@ -118,12 +120,21 @@ class PlaybackCaptureSource(private val projection: MediaProjection, private val
     @SuppressLint("MissingPermission")
     override fun start(): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
-        val capture = AudioPlaybackCaptureConfiguration.Builder(projection).apply {
-            CaptureMethods.MEDIA_USAGES.forEach(::addMatchingUsage)
-        }.build()
+        failure = null
         record = runCatching {
-            AudioRecord.Builder().setAudioFormat(pcmFormat(rate, channels, out = false)).setAudioPlaybackCaptureConfig(capture)
-                .setBufferSizeInBytes(bufferBytes(rate, channels)).build().also { it.startRecording() }
+            val capture = AudioPlaybackCaptureConfiguration.Builder(projection).apply {
+                CaptureMethods.MEDIA_USAGES.forEach(::addMatchingUsage)
+            }.build()
+            val created = AudioRecord.Builder().setAudioFormat(pcmFormat(rate, channels, out = false)).setAudioPlaybackCaptureConfig(capture)
+                .setBufferSizeInBytes(bufferBytes(rate, channels)).build()
+            try {
+                created.startRecording()
+                check(created.recordingState == AudioRecord.RECORDSTATE_RECORDING) { "Playback capture did not start recording" }
+                created
+            } catch (e: Exception) {
+                created.release()
+                throw e
+            }
         }.onFailure { Log.w(TAG, "playback capture unavailable", it); failure = describeFailure(it) }.getOrNull()
         return record != null
     }

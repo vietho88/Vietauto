@@ -99,7 +99,7 @@ object CarVideoPlayer {
     }
 
     /** Down/up-mix to the car's channels, resample to its rate, then copy for the car. */
-    private fun carProcessors(format: PcmFormat): Array<AudioProcessor> {
+    internal fun carProcessors(format: PcmFormat): Array<AudioProcessor> {
         val mix = ChannelMixingAudioProcessor()
         // Every input count needs a matrix, or the player refuses the track.
         for (inCh in 1..8) mix.putChannelMixingMatrix(ChannelMixingMatrix(inCh, format.channels, downmixCoefficients(inCh, format.channels)))

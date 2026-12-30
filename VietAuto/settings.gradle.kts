@@ -22,5 +22,6 @@ dependencyResolutionManagement {
 rootProject.name = "AARE"
 include(":aap")
 include(":app")
+include(":tubehaus")
 include(":headunit")
 include(":xposed")

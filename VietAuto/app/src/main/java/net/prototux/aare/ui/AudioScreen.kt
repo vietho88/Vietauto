@@ -3,8 +3,6 @@ package net.prototux.aare.ui
 import android.content.Intent
 import android.os.Build
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -61,7 +59,6 @@ import net.prototux.aare.audio.CaptureOrder
 import net.prototux.aare.audio.CaptureStatus
 import net.prototux.aare.audio.CaptureStatus.Reason
 import net.prototux.aare.audio.CaptureStatus.State
-import net.prototux.aare.permissions.Capability
 import net.prototux.aare.root.Root
 import net.prototux.aare.service.ProjectionService
 import net.prototux.aare.tts.VoiceEngines
@@ -83,10 +80,7 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
     var keepNotifications by remember { mutableStateOf(settings.keepNotificationsWhileCapturing) }
     var captureDetails by remember { mutableStateOf(false) }
     if (captureDetails) PlaybackCaptureDetails { captureDetails = false }
-    val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        if (r.resultCode == android.app.Activity.RESULT_OK && r.data != null) ProjectionService.giveAudioConsent(ctx, r.resultCode, r.data!!)
-        recheck()
-    }
+    val requestCapture = rememberPlaybackCaptureRequest(onResult = recheck)
     // Shizuku's answer to the permission request (and Shizuku starting or stopping) arrives here.
     val privileged = rememberPrivileged()
     @Suppress("UNUSED_EXPRESSION") refresh
@@ -108,7 +102,7 @@ internal fun AudioSettings(settings: Settings, state: ProjectionService.State, r
             if (Build.VERSION.SDK_INT >= 34 && keepNotifications) {
                 Toast.makeText(ctx, R.string.audio_capture_pick_any_app, Toast.LENGTH_LONG).show()
             }
-            Capability.SCREEN_CAPTURE.fixIntent(ctx)?.let(consent::launch)
+            requestCapture()
         },
         captureInfo = { captureDetails = true },
     )
@@ -305,7 +299,7 @@ private fun WhyNotRow(e: CaptureStatus.Entry, act: Actions, offerCapture: Boolea
                 Reason.ROOT_NOT_ALLOWED -> R.string.audio_action_allow_root to act.allowRoot
                 Reason.SHIZUKU_NOT_RUNNING -> R.string.audio_action_open_shizuku to act.openShizuku
                 Reason.SHIZUKU_NOT_ALLOWED -> R.string.audio_action_allow_shizuku to act.allowShizuku
-                Reason.NO_CONSENT -> if (offerCapture) R.string.audio_action_allow_capture to act.allowCapture else null
+                Reason.NO_CONSENT, Reason.NO_RECORD_AUDIO -> if (offerCapture) R.string.audio_action_allow_capture to act.allowCapture else null
                 else -> null
             }
             action?.let { (label, run) -> OutlinedButton(onClick = run, modifier = Modifier.padding(top = 4.dp)) { Text(stringResource(label)) } }
@@ -456,6 +450,7 @@ private fun whyText(e: CaptureStatus.Entry): String = when (e.state) {
         Reason.SHIZUKU_NOT_RUNNING -> R.string.audio_why_shizuku_not_running
         Reason.SHIZUKU_NOT_ALLOWED -> R.string.audio_why_shizuku_not_allowed
         Reason.ADB_OFF -> R.string.audio_why_adb
+        Reason.NO_RECORD_AUDIO -> R.string.audio_why_no_record_audio
         Reason.NO_CONSENT, null -> R.string.audio_why_no_consent
     })
 }

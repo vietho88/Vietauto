@@ -4,6 +4,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -56,6 +58,7 @@ fun WorkspaceGeometry(
             val usablePx = with(density) { usable.toPx() }
             val minimum = ((if (node.horizontal) 140.dp else 96.dp) / usable).coerceAtMost(0.6f / node.children.size)
             val weights = node.weights.map { it / node.weights.sum() }
+            var draft by remember(path, weights, interactive, zoom, usablePx) { mutableStateOf<List<Float>?>(null) }
             val child: @Composable (Int, Modifier) -> Unit = { index, mod ->
                 WorkspaceGeometry(node.children[index], mod, gap, onResize, "$path.$index", paneKeys, zoom, pane)
             }
@@ -70,14 +73,25 @@ fun WorkspaceGeometry(
                 val offset = if (full < 0) start else if (index == full) 0.dp else length
                 val span = if (index == full) length else extent
                 key(workspaceChildKey(nodeChild, index, paneKeys)) {
-                    child(index, if (node.horizontal) Modifier.offset(x = offset).width(span).fillMaxHeight()
-                        else Modifier.offset(y = offset).height(span).fillMaxWidth())
+                    val frame = if (node.horizontal) Modifier.offset(x = offset).width(span).fillMaxHeight()
+                        else Modifier.offset(y = offset).height(span).fillMaxWidth()
+                    // Preview on the GPU. The helper receives the final dimensions only on release.
+                    child(index, frame.graphicsLayer {
+                        val next = draft
+                        val shift = if (next == null) 0f else (next.take(index).sum() - before) * usablePx
+                        val ratio = if (next == null || weights[index] <= 0f) 1f else next[index] / weights[index]
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        translationX = if (node.horizontal) shift else 0f
+                        translationY = if (node.horizontal) 0f else shift
+                        scaleX = if (node.horizontal) ratio else 1f
+                        scaleY = if (node.horizontal) 1f else ratio
+                    })
                 }
             }
             if (interactive && zoom == null) repeat(node.children.lastIndex) { boundary ->
                 var drag by remember(path, weights, boundary) { mutableStateOf<Float?>(null) }
                 val latestResize by rememberUpdatedState(onResize)
-                val preview = drag?.let { resizeWorkspaceWeights(weights, boundary, it, minimum) } ?: weights
+                val preview = draft ?: weights
                 val position = usable * preview.take(boundary + 1).sum() + spacing * boundary
                 val target = if (spacing == 0.dp) 48.dp else spacing.coerceAtLeast(40.dp)
                 val start = workspaceHandleStart(position, spacing, target, length)
@@ -100,14 +114,16 @@ fun WorkspaceGeometry(
                             onDrag = { change, amount ->
                                 change.consume()
                                 drag = (drag ?: 0f) + (if (node.horizontal) amount.x else amount.y) / usablePx
+                                draft = resizeWorkspaceWeights(weights, boundary, drag ?: 0f, minimum)
                             },
                             // App surfaces resize once when released, avoiding repeated display
                             // recreation while the handle follows the finger.
                             onDragEnd = {
                                 drag?.let { latestResize.invoke(path, resizeWorkspaceWeights(weights, boundary, it, minimum)) }
+                                draft = null
                                 drag = null
                             },
-                            onDragCancel = { drag = null },
+                            onDragCancel = { draft = null; drag = null },
                         )
                     }
                 Box(handle, contentAlignment = Alignment.Center) {

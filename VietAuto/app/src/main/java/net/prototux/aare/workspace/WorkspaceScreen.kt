@@ -60,6 +60,16 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     val contextResources = androidx.compose.ui.platform.LocalResources.current
     var config by remember { mutableStateOf(settings.workspace) }
     var dock by remember { mutableStateOf(settings.dock) }
+    val prefs = remember(context) { context.getSharedPreferences("workspace_home", 0) }
+    fun stored(key: String) = prefs.getString(key, null)?.split(',')?.filter { it.isNotBlank() }
+    var shortcuts by remember { mutableStateOf(stored("shortcuts")) }
+    var recent by remember { mutableStateOf(stored("recent").orEmpty()) }
+    fun used(pkg: String?) {
+        if (pkg == null || (pkg != WorkspaceConfig.MAPS_AUTO && !DockConfig.validPackage(pkg)) || recent.firstOrNull() == pkg) return
+        recent = listOf(pkg) + (recent - pkg)
+        prefs.edit().putString("recent", recent.joinToString(",")).apply()
+    }
+    var home by remember { mutableStateOf(config.packages.take(config.panes).all { it == null }) }
     var paneKeys by remember { mutableStateOf(List(4) { "slot$it" }) }
     var presetChange by remember { mutableStateOf<WorkspacePresetChange?>(null) }
     var pending by remember { mutableStateOf<WorkspaceSwitch?>(null) }
@@ -67,8 +77,6 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     // A provisional entry is parked-only, never classified as a navigation app.
     // Manual reopen also resets this pane's automatic retry budget.
     val running = remember { mutableStateMapOf<String, CarAppEntry>() }
-    val views = remember { mutableMapOf<String, java.util.concurrent.atomic.AtomicReference<android.view.TextureView?>>() }
-    var overview by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<Int?>(null) }
     var origin by remember { mutableStateOf(Offset.Zero) }
     val reopens = remember { mutableStateMapOf<String, Int>() }
@@ -93,12 +101,15 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
     val canEdit = ready && !restricted
     var zoom by remember { mutableStateOf<Int?>(null) }
     var target by remember { mutableStateOf<Int?>(null) }
+    var draggedApp by remember { mutableStateOf<String?>(null) }
+    var dragPoint by remember { mutableStateOf<Offset?>(null) }
     val bounds = remember { mutableMapOf<Int, Rect>() }
     LaunchedEffect(config, canEdit, choosing, pending, presetChange, layoutPicker) {
         zoom = null
         menu = null
-        if (!canEdit || choosing != null) overview = false
         target = null
+        draggedApp = null
+        dragPoint = null
     }
     val pickerSlot = choosing?.takeIf { canEdit && it in 0 until config.panes }
     var catalogGeneration by remember { mutableIntStateOf(0) }
@@ -132,7 +143,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
         SupportLog.record(SupportEvent.PICKER_OPENED)
     }
     LaunchedEffect(canEdit, config.panes) {
-        if (!canEdit) { editing = false; layoutPicker = false }
+        if (!canEdit) { editing = false; layoutPicker = false; home = false }
         if (pickerSlot == null) dismissPicker()
     }
     LaunchedEffect(config) {
@@ -140,6 +151,11 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
         focusedSlot = if (focusedPackage != null && existing >= 0) existing else focusedSlot.coerceIn(0, config.panes - 1)
         focusedPackage = config.packages[focusedSlot]
     }
+    val autoMaps = runtime.ui.apps.filter {
+        it.kind == CarAppKind.NAVIGATION && (it.packageName == WorkspaceConfig.MAPS_MOBILE ||
+            it.packageName == "org.ungoogled.android.apps.maps.microg")
+    }.let { maps -> maps.firstOrNull { it.id == runtime.ui.activeNavAppId } ?: maps.firstOrNull() }
+    val currentAutoMaps by rememberUpdatedState(autoMaps)
     DisposableEffect(settings, runtime) {
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == DockConfig.KEY) dock = settings.dock
@@ -154,7 +170,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
         }
         val back: () -> Boolean = {
             when {
-                overview -> { overview = false; true }
+                home -> { home = false; true }
                 menu != null -> { menu = null; true }
                 presetChange != null -> { cancelPreset(); true }
                 choosing != null -> { dismissPicker(); true }
@@ -162,6 +178,8 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 layoutPicker -> { layoutPicker = false; true }
                 editing -> { editing = false; true }
                 zoom != null -> { zoom = null; true }
+                focusedPackage == WorkspaceConfig.MAPS_AUTO ->
+                    currentAutoMaps?.let { runtime.connection(it.id)?.back(); true } ?: false
                 else -> focusedPackage?.let { runtime.dispatchWorkspaceBack(it) } ?: false
             }
         }
@@ -204,6 +222,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
             save(next)
             paneKeys = request.paneKeys(paneKeys)
             focusedPackage = request.target
+            used(request.target)
             focusedSlot = request.slot
             pending = null
             SupportLog.record(SupportEvent.SWITCH_APPLIED)
@@ -299,28 +318,74 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
         }
     }
     val shownConfig = preview?.after ?: config
-    val sessions = config.packages.take(config.panes).mapIndexedNotNull { index, pkg ->
-        pkg?.let { running[it] }?.let { index to it }
-    }.toMap()
-    fun closeSessions(expected: Map<Int, String>, picker: Int? = null) {
-        if (!allowedNow(picker) || presetChange != null || config != settings.workspace) return
-        val next = config.withoutSessions(expected) ?: return
-        choosing = null
-        menu = null
-        zoom = null
-        // Removing each keyed layer disposes its LaunchSession and cancels its retry effect.
-        save(next)
+    val active = config.packages.take(config.panes).filterNotNull()
+    fun closeDockApp(pkg: String) {
+        if (!allowedNow() || presetChange != null || config != settings.workspace) return
+        val slot = config.packages.take(config.panes).indexOf(pkg)
+        if (slot >= 0) {
+            val next = config.withoutSessions(mapOf(slot to pkg)) ?: return
+            menu = null
+            zoom = null
+            // Removing the keyed layer disposes its session and cancels its retry effect.
+            save(next)
+        }
+        recent = recent - pkg
+        prefs.edit().putString("recent", recent.joinToString(",")).apply()
     }
     Box(modifier.onGloballyPositioned { origin = it.boundsInRoot().topLeft }
         .background(MaterialTheme.colorScheme.background)) {
-        val dockApps = catalog?.getOrNull() ?: apps.values.map { WorkspaceApp(it.packageName, it.label, it.icon) }
-        DockHost(dock, dockApps, Modifier.fillMaxSize(), runningCount = sessions.size, holdOpen = editing || layoutPicker || pickerSlot != null, layoutEditing = editing,
+        val dockApps = remember(catalog, autoMaps, apps) {
+            (catalog?.getOrNull() ?: apps.values.map { WorkspaceApp(it.packageName, it.label, it.icon) })
+                .mapChoices(autoMaps != null)
+        }
+        val installed = remember(dockApps) { dockApps.map { it.pkg }.toSet() }
+        val showHome = home && canEdit && catalog?.isSuccess == true
+        val recents = remember(dock, recent, installed, active, canEdit) {
+            if (canEdit) dock.recentEntries((recent + active).filter { it in installed || it in active })
+            else emptyList()
+        }
+        fun launch(pkg: String) {
+            home = false
+            val existing = config.packages.take(config.panes).indexOf(pkg)
+            if (existing >= 0 && presetChange == null && pkg in running.keys) {
+                cancelLaunch()
+                focusedPackage = pkg
+                focusedSlot = existing
+                used(pkg)
+            } else selectPackage(if (existing >= 0) existing else focusedSlot.coerceIn(0, config.panes - 1), pkg)
+        }
+        val dockReady = canEdit && !editing && choosing == null && pending == null && presetChange == null &&
+            !layoutPicker && menu == null
+        fun dockDrag(pkg: String, point: Offset?, drop: Boolean) {
+            val slot = point?.let { at ->
+                (0 until config.panes).firstOrNull { (zoom == null || zoom == it) && bounds[it]?.contains(at) == true }
+            }
+            if (point == null || drop) {
+                draggedApp = null
+                dragPoint = null
+                target = null
+                if (drop && slot != null && dockReady && allowedNow() && settings.workspace == config) {
+                    home = false
+                    selectPackage(slot, pkg)
+                }
+            } else {
+                draggedApp = pkg
+                dragPoint = point
+                target = slot
+            }
+        }
+        DockHost(dock, dockApps, Modifier.fillMaxSize(), recents = recents,
+            active = active,
+            onCloseApp = if (dockReady) ::closeDockApp else null,
+            onAppDrag = if (dockReady) ::dockDrag else null,
+            holdOpen = showHome || editing || layoutPicker || pickerSlot != null, layoutEditing = editing,
             music = { mod -> DockMusicWidget(mod, dock.position.vertical) { pkg ->
                 if (dockApps.any { it.pkg == pkg }) selectPackage(focusedSlot, pkg)
-                else runtime.notice("Thẻ nhạc", "Hãy mở YouTube Music hoặc Spotify trên điện thoại và cho phép VietAuto truy cập thông báo.")
+                else runtime.notice("Thẻ nhạc", "Hãy mở Mochy, YouTube Music hoặc Spotify trên điện thoại và cho phép VietAuto truy cập thông báo.")
             } },
             onPosition = { x, y -> settings.dock = settings.dock.copy(floatX = x, floatY = y) },
             onAction = { entry ->
+                if (entry.kind !in listOf(DockKind.HOME, DockKind.BACK, DockKind.CLOCK, DockKind.AMOLED)) home = false
                 if (entry.kind !in listOf(DockKind.AMOLED, DockKind.CLOCK, DockKind.BACK)) zoom = null
                 val slot = focusedSlot.coerceIn(0, config.panes - 1)
                 when (entry.kind) {
@@ -329,18 +394,15 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                     }
                     DockKind.CLOCK -> Unit
                     DockKind.BACK -> runtime.back()
-                    DockKind.HOME -> { cancelLaunch(); cancelPreset(); runtime.ui.screen = CarScreen.Dashboard }
-                    DockKind.RUNNING -> if (canEdit && allowedNow() && presetChange == null) overview = true
+                    DockKind.HOME -> {
+                        cancelLaunch(); cancelPreset()
+                        editing = false
+                        if (canEdit && catalog?.isSuccess == true) home = !home
+                        else runtime.ui.screen = CarScreen.Dashboard
+                    }
                     DockKind.APPS -> openPicker(slot)
                     DockKind.LAYOUT -> if (canEdit && choosing == null && presetChange == null) { cancelLaunch(); if (editing) editing = false else layoutPicker = true }
-                    DockKind.APP -> {
-                        if (entry.pkg in config.packages.take(config.panes) && presetChange == null) {
-                            cancelLaunch()
-                            focusedPackage = entry.pkg
-                            focusedSlot = config.packages.indexOf(entry.pkg)
-                        }
-                        else selectPackage(slot, entry.pkg)
-                    }
+                    DockKind.APP -> entry.pkg?.let { launch(it) }
                     DockKind.COMMUTE -> openSnapshot(settings.workspacePreset(WorkspacePreset.COMMUTE), contextResources.getString(R.string.workspace_preset_commute))
                     DockKind.TRIP -> openSnapshot(settings.workspacePreset(WorkspacePreset.TRIP), contextResources.getString(R.string.workspace_preset_trip))
                     DockKind.PRESET -> openSnapshot(entry.snapshot, entry.title)
@@ -392,6 +454,26 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                         }
                         val failed = launchPhase == LaunchPhase.DIED || launchPhase == LaunchPhase.FAILED
                         if (layer == WorkspaceConfig.DASHBOARD) VehicleDashboard(runtime, Modifier.fillMaxSize())
+                        else if (layer == WorkspaceConfig.MAPS_AUTO) {
+                            val connection = autoMaps?.let { runtime.connection(it.id) }
+                            if (connection == null) {
+                                Text("Google Maps Auto chưa sẵn sàng. Chọn Google Maps Mobile trong menu •••.",
+                                    Modifier.align(Alignment.Center).padding(24.dp))
+                            } else {
+                                DisposableEffect(connection, autoMaps) {
+                                    runtime.ui.activeNavAppId = autoMaps.id
+                                    val entry = CarAppEntry(autoMaps.id, WorkspaceConfig.MAPS_AUTO, "Google Maps Auto",
+                                        autoMaps.icon, CarAppKind.NAVIGATION)
+                                    running[WorkspaceConfig.MAPS_AUTO] = entry
+                                    onDispose {
+                                        if (running[WorkspaceConfig.MAPS_AUTO] === entry) running.remove(WorkspaceConfig.MAPS_AUTO)
+                                    }
+                                }
+                                CompositionLocalProvider(net.prototux.aare.ui.car.LocalInSplitPane provides true) {
+                                    net.prototux.aare.host.CarAppScreen(connection, runtime, Modifier.fillMaxSize(), compact = true)
+                                }
+                            }
+                        }
                         else if (app != null && WorkspaceRecoveryPolicy.mountPhonePane(helper, mountedApp != null)) {
                             val shown = standaloneDisplay(settings.standaloneDrivingRules[app.packageName],
                                 runtime.ui.drivingRestricted, app.isNavigation)
@@ -429,18 +511,15 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                             key(generation) {
                                 // Distinct Shizuku tags shield a replacement from a late old release.
                                 val helperKey = remember { "workspace:$layer:${java.util.UUID.randomUUID()}" }
-                                val view = remember { java.util.concurrent.atomic.AtomicReference<android.view.TextureView?>() }
-                                DisposableEffect(app.packageName) {
-                                    views[app.packageName] = view
-                                    onDispose { if (views[app.packageName] === view) views.remove(app.packageName) }
-                                }
                                 StandaloneAppScreen(runtime, shown != StandaloneDisplay.SHOWN, app.packageName,
                                     Modifier.fillMaxSize(), audioOnly = shown == StandaloneDisplay.AUDIO_ONLY,
                                     appId = "workspace:$layer", helperKey = helperKey,
-                                    showPhoneAppLabel = false, previewView = view,
+                                    showPhoneAppLabel = false,
                                     onPhase = { phase ->
                                         mountedApp = app
                                         launchPhase = phase
+                                        if (phase == LaunchPhase.STARTED && candidate == null && preview == null && liveSlot == focusedSlot)
+                                            used(app.packageName)
                                         SupportLog.record(when (phase) {
                                             LaunchPhase.STARTING -> SupportEvent.LAUNCH_STARTED
                                             LaunchPhase.STARTED -> SupportEvent.LAUNCH_READY
@@ -452,6 +531,8 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                                         }
                                     })
                             }
+                            if (layer == WorkspaceConfig.MAPS_MOBILE && launchPhase == LaunchPhase.STARTED &&
+                                shown == StandaloneDisplay.SHOWN) MapSpeed(runtime, canEdit && !showHome)
                             // A driving restriction remains the highest-priority presentation policy.
                             if (candidate == null && failed && !ready && shown == StandaloneDisplay.SHOWN) {
                                 WorkspacePaneRecovery(helper, Modifier.fillMaxSize())
@@ -506,9 +587,10 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                                         onDragStart = { down ->
                                             point = (bounds[slot]?.topCenter ?: Offset.Zero) + down - Offset(size.width / 2f, -inset.toPx())
                                         },
-                                        onDragCancel = { target = null },
+                                        onDragCancel = { target = null; dragPoint = null },
                                         onDragEnd = {
                                             val to = target
+                                            dragPoint = null
                                             target = null
                                             if (to != null && to != slot && allowedNow() && settings.workspace == config) {
                                                 paneKeys = paneKeys.exchange(slot, to)
@@ -520,6 +602,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                                     ) { change, delta ->
                                         change.consume()
                                         point += delta
+                                        dragPoint = point
                                         target = (0 until config.panes).firstOrNull { bounds[it]?.contains(point) == true }
                                     }
                                 }, contentAlignment = Alignment.Center) {
@@ -542,11 +625,30 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                     }
                 }
             }
+            if (target != null && dragPoint != null && canEdit) {
+                val name = draggedApp?.let { pkg -> dockApps.firstOrNull { it.pkg == pkg }?.label }
+                Text((name?.let { "$it → " } ?: "") + "Ô ${(target ?: 0) + 1}", Modifier.offset {
+                    val at = (dragPoint ?: origin) - origin
+                    androidx.compose.ui.unit.IntOffset(at.x.toInt() - 28.dp.roundToPx(), at.y.toInt() - 54.dp.roundToPx())
+                }.background(MaterialTheme.colorScheme.primary, CircleShape).padding(12.dp),
+                    color = MaterialTheme.colorScheme.onPrimary)
+            }
+            if (showHome && draggedApp == null) WorkspaceHome(paneArea, dockApps,
+                shortcuts ?: config.packages.take(config.panes).filterNotNull().filter { it in installed },
+                focusedSlot.coerceIn(0, config.panes - 1),
+                save = { next ->
+                    shortcuts = next
+                    prefs.edit().putString("shortcuts", next.joinToString(",")).apply()
+                }, open = { launch(it) }, close = { home = false },
+                dashboard = { runtime.ui.screen = CarScreen.Dashboard })
         }
         if (layoutPicker && canEdit) WorkspaceLayoutOverlay(config,
             onSave = { save(it) }, onDismiss = { layoutPicker = false },
             onResize = { layoutPicker = false; editing = true })
-        if (!dock.enabled || dock.entries.none { it.kind != DockKind.DIVIDER }) androidx.compose.material3.IconButton(onClick = { runtime.ui.screen = CarScreen.Dashboard },
+        if (!dock.enabled || dock.entries.none { it.kind == DockKind.HOME }) androidx.compose.material3.IconButton(onClick = {
+            if (canEdit && catalog?.isSuccess == true && pending == null && presetChange == null) home = !home
+            else runtime.ui.screen = CarScreen.Dashboard
+        },
             modifier = Modifier.align(Alignment.TopStart).padding(6.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)) {
             Icon(androidx.compose.material.icons.Icons.Rounded.Home, stringResource(R.string.dock_home))
         }
@@ -557,15 +659,6 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
         ) {
             Text(stringResource(R.string.workspace_preset_starting), Modifier.padding(12.dp))
         }
-        if (canEdit && overview) RunningApps(sessions, views,
-            dismiss = { overview = false },
-            select = { slot ->
-                if (allowedNow() && settings.workspace == config) {
-                    focusedSlot = slot
-                    focusedPackage = config.packages[slot]
-                    overview = false
-                }
-            }, close = { closeSessions(it) })
         if (canEdit && !editing && pending == null && preview == null) menu?.let { slot ->
             val anchor = bounds[slot]?.topCenter ?: return@let
             val pkg = config.packages.getOrNull(slot)
@@ -590,8 +683,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                         focusedPackage = pkg
                         save(config.copy(packages = config.packages.exchange(slot, other)))
                     }
-                },
-                close = { if (pkg != null) closeSessions(mapOf(slot to pkg)) })
+                })
         }
         // Keep surfaces mounted underneath the car picker, without creating a separate window.
         pickerSlot?.let { slot ->
@@ -605,7 +697,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                     runtime.refreshApps()
                 }
             })
-            WorkspaceCarPicker(slot, catalog?.getOrNull().orEmpty(), onPick = { pkg ->
+            WorkspaceCarPicker(slot, dockApps, onPick = { pkg ->
                 if (choosing == slot) selectPackage(slot, pkg)
             }, onDismiss = { dismissPicker() }, loading = catalog == null, error = catalog?.isFailure == true,
                 retry = { catalogGeneration++ }, reopen = reopen,
@@ -614,10 +706,7 @@ fun WorkspaceScreen(runtime: CarRuntime, modifier: Modifier) {
                 choosePane = { index -> if (allowedNow(slot) && settings.workspace == config) {
                     zoom = null
                     choosing = index
-                } },
-                closePane = { index, pkg ->
-                    closeSessions(mapOf(index to pkg), picker = slot)
-                })
+                } })
         }
     }
 }

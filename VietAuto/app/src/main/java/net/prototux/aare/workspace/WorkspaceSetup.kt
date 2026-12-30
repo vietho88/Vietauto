@@ -42,7 +42,8 @@ fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage
     var confirmDashboard by remember { mutableStateOf(false) }
     val maps = "com.google.android.apps.maps"
     var choosing by remember { mutableStateOf<Int?>(null) }
-    val selectable = listOf(WorkspaceApp(WorkspaceConfig.DASHBOARD, stringResource(R.string.workspace_dashboard))) + apps
+    val choices = remember(apps) { apps.mapChoices(apps.any { it.pkg == maps }) }
+    val selectable = listOf(WorkspaceApp(WorkspaceConfig.DASHBOARD, stringResource(R.string.workspace_dashboard))) + choices
     val installed = apps.mapTo(mutableSetOf()) { it.pkg }
     val canSave = config.available(allowed, installed)
     fun savePreset(slot: WorkspacePreset) {
@@ -152,8 +153,8 @@ fun WorkspaceSetup(settings: Settings, apps: List<WorkspaceApp>, onSelectPackage
             } },
             dismissButton = { TextButton(onClick = { replacing = null }) { Text(stringResource(android.R.string.cancel)) } })
     }
-    choosing?.let { slot -> WorkspaceAppPicker(slot, apps, onPick = { pkg ->
-        if (pkg != null && pkg != WorkspaceConfig.DASHBOARD) onSelectPackage(pkg)
+    choosing?.let { slot -> WorkspaceAppPicker(slot, choices, onPick = { pkg ->
+        if (pkg != null && !WorkspaceConfig.builtIn(pkg)) onSelectPackage(pkg)
         save(config.select(slot, pkg)); choosing = null
     }, onDismiss = { choosing = null }) }
 }

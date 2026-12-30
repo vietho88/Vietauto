@@ -24,6 +24,10 @@ import android.content.pm.PackageManager
 
 @Composable
 internal fun AdbSetup(guided: Boolean = false, shortcut: Boolean = false) {
+    if (AdbBridge.mode.collectAsState().value == net.prototux.aare.DriveMode.LITE) {
+        if (!shortcut) Text("Lite đã tắt ADB. Chọn Full hoặc Tự động ở Trang chủ để kết nối.")
+        return
+    }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val state by AdbBridge.state.collectAsState()

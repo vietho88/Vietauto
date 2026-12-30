@@ -1,5 +1,7 @@
 package net.prototux.aare.debugcontrol
 
+import net.prototux.aare.adb.AdbBridge
+
 import android.Manifest
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -68,7 +70,7 @@ object DebugAutomation {
         val prefs = DebugPreferences(context)
         val restore = policy.shouldRestore(connected, prefs.restoreOnCar && prefs.offAfterExit)
         updateConnectionLocked(context, connected)
-        if (restore && ProjectionService.state.value.connected) {
+        if (restore && !AdbBridge.disabled && ProjectionService.state.value.connected) {
             prefs.lastError = runCatching {
                 write(context, AndroidSettings.Global.DEVELOPMENT_SETTINGS_ENABLED, 1)
                 write(context, AndroidSettings.Global.ADB_ENABLED, 1)
@@ -81,7 +83,7 @@ object DebugAutomation {
 
     private fun updateConnectionLocked(context: Context, connected: Boolean) {
         val p = DebugPreferences(context)
-        val next = policy.update(connected, p.offAfterExit, SystemClock.elapsedRealtime(), p.delaySeconds * 1000L)
+        val next = policy.update(connected, p.offAfterExit && !AdbBridge.disabled, SystemClock.elapsedRealtime(), p.delaySeconds * 1000L)
         policy = next
         p.deadlineElapsed = next.deadline
         countdown?.cancel()
@@ -124,7 +126,7 @@ object DebugAutomation {
 
     // The optional guard runs under the same lock as disconnect and manual changes.
     suspend fun restartWireless(context: Context, guard: () -> Boolean = { true }) = changes.withLock {
-        check(guard())
+        check(!AdbBridge.disabled && guard())
         val app = context.applicationContext
         val key = "adb_wifi_enabled"
         check(hasPermission(app))
@@ -205,6 +207,7 @@ object DebugAutomation {
     }
 
     suspend fun turnOffIfDue(context: Context) {
+        if (AdbBridge.disabled) return
         val p = DebugPreferences(context)
         val deadline = p.deadlineElapsed
         if (DebugExitPolicy(deadline = deadline).due(SystemClock.elapsedRealtime(), ProjectionService.state.value.connected, p.offAfterExit)) {
@@ -235,6 +238,7 @@ object DebugAutomation {
             countdown?.cancel()
             context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context))
         }
+        if (AdbBridge.disabled) return
         if (p.enableAfterBoot && !p.restoreOnCar) {
             enableUsbAdb(context)
         }

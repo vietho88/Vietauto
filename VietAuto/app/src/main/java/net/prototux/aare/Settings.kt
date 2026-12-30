@@ -17,6 +17,10 @@ import net.prototux.aare.car.CarKeyMapCodec
 
 /** User settings, in one SharedPreferences file. */
 class Settings(context: Context) {
+    var tubeServer: String
+        get() = prefs.getString("tube_server", null).orEmpty().takeIf(::tubeServerValid).orEmpty()
+        set(value) = prefs.edit { putString("tube_server", value) }
+
     var dock: net.prototux.aare.dock.DockConfig
         get() = net.prototux.aare.dock.DockConfig.parse(prefs.getString("vf6_dock_v1", null))
         set(value) = prefs.edit { putString("vf6_dock_v1", value.toJson()) }

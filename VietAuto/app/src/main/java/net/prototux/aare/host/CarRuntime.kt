@@ -50,6 +50,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import net.prototux.aare.adb.AdbBridge
+import net.prototux.aare.TUBE_PACKAGE
 import kotlinx.coroutines.launch
 import net.prototux.aare.ui.theme.OverMap
 import net.prototux.aare.BuildConfig
@@ -65,6 +68,8 @@ import net.prototux.aare.home.HomeHub
 import net.prototux.aare.car.LightSensorFeed
 import net.prototux.aare.media.MediaHub
 import net.prototux.aare.media.pickDefaultMediaApp
+import net.prototux.aare.ui.car.MOCHY
+import net.prototux.aare.ui.car.portraitVideoApps
 import net.prototux.aare.mirror.MirrorScreen
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.notify.MessagingScreen
@@ -144,8 +149,13 @@ class CarRuntime(
     private val phoneScreenAllowed: Boolean = true,
 ) : HostEnvironment {
 
+    private var lite by mutableStateOf(AdbBridge.mode.value.lite(AdbBridge.state.value.launcherReady))
     val ui = CarUiState().apply {
-        screen = if (!primary || settings.resumeWorkspace) CarScreen.App(WORKSPACE_ID) else CarScreen.Dashboard
+        screen = when {
+            lite -> CarScreen.Launcher
+            !primary || settings.resumeWorkspace -> CarScreen.App(WORKSPACE_ID)
+            else -> CarScreen.Dashboard
+        }
     }
 
     internal val startedPanes = mutableStateMapOf<String, Int>()
@@ -438,7 +448,15 @@ class CarRuntime(
         set(v) { field = v; applyScreenSettings() }
 
     /** The car's driving signal (parked or not), before the passenger-mode setting. */
-    private var carDriving = false
+    private var carDriving by mutableStateOf(false)
+    internal fun openTubeHome(): Boolean {
+        if (carDriving || !lite) return false
+        val entry = ui.app(TUBE_HOME_ID) ?: return false
+        actions.openApp(entry)
+        return true
+    }
+    private var tubeUrl by mutableStateOf("")
+    internal val tubeServerForPlayer: String get() = if (lite) tubeUrl else ""
 
     /** The car says it's moving (true) or parked. */
     fun carDriving(driving: Boolean) {
@@ -548,7 +566,7 @@ class CarRuntime(
             "wallpaper" -> main.post { ui.wallpaper = ""; applyScreenSettings() }
             // Apps shown or hidden from the phone: update the car's app list now.
             "hidden_apps", "phone_screen", "assistant_pkg", "app_order", "standalone_driving_rules",
-            "standalone_apps", "standalone_app_pkgs", "browser", "car_data_app", "videos" -> main.post { refreshApps() }
+            "standalone_apps", "standalone_app_pkgs", "browser", "tube_server", "car_data_app", "videos" -> main.post { refreshApps() }
         }
     }
 
@@ -595,6 +613,19 @@ class CarRuntime(
         })
         scheduleMidnightRefresh()
         scope.launch { media.apps.collectLatest { refreshApps() } }
+        scope.launch {
+            combine(AdbBridge.mode, AdbBridge.state) { mode, bridge ->
+                mode.lite(bridge.launcherReady)
+            }.distinctUntilChanged().collect { next ->
+                if (next != lite) {
+                    lite = next
+                    if (listOfNotNull((ui.screen as? CarScreen.App)?.appId, ui.secondaryAppId)
+                        .any { it == WORKSPACE_ID || ui.app(it)?.kind in setOf(CarAppKind.VIDEOS, CarAppKind.STANDALONE, CarAppKind.PHONE_SCREEN, CarAppKind.BROWSER) })
+                        actions.openLauncher()
+                    refreshApps()
+                }
+            }
+        }
         scope.launch { watchCalls() }
         // Parked-only launched apps stay paused while driving (not in passenger mode), on screen or not.
         scope.launch {
@@ -672,11 +703,14 @@ class CarRuntime(
     }
 
     private fun applyApps(found: List<CarAppInfo>, messaging: List<PhoneApp>) {
+        ui.showLiteApps = lite
         val hidden = settings.hiddenApps
         val assistantPkg = assistantPackage()
         carApps.clear()
         val entries = ArrayList<CarAppEntry>()
         for (app in found) {
+            // Mochy's template accepts Google hosts only. Prefer its music service in Lite.
+            if (lite && app.packageName == MOCHY && media.apps.value.any { it.packageName == MOCHY }) continue
             val id = carId(app)
             carApps[id] = app
             val kind = when {
@@ -691,7 +725,11 @@ class CarRuntime(
         for (m in media.apps.value) {
             // An app that has a car UI of its own is shown once, as that; a messaging app, as messaging.
             if (!inAppList(m.packageName, CarAppKind.MEDIA, hidden) || m.packageName in messagingOnly || entries.any { it.packageName == m.packageName }) continue
-            entries += CarAppEntry(mediaId(m.packageName), m.packageName, m.label, m.icon, CarAppKind.MEDIA)
+            if (lite && m.packageName in portraitVideoApps) {
+                entries += CarAppEntry(mediaId(m.packageName), m.packageName, "TikTok Web", m.icon, CarAppKind.BROWSER)
+            } else {
+                entries += CarAppEntry(mediaId(m.packageName), m.packageName, m.label, m.icon, CarAppKind.MEDIA)
+            }
         }
         // Built in, like Android Auto's: calls, the car-side settings and notifications. Always in
         // the list, even when the user hid Phone or Notifications: the bell, the notification card,
@@ -701,13 +739,20 @@ class CarRuntime(
         entries += CarAppEntry(PHONE_ID, context.packageName, context.getString(R.string.setup_app_entry_phone), builtinIcon(R.drawable.ic_car_phone), CarAppKind.PHONE)
         entries += CarAppEntry(SETTINGS_ID, context.packageName, context.getString(R.string.setup_app_entry_settings), builtinIcon(R.drawable.ic_car_settings), CarAppKind.SETTINGS)
         entries += CarAppEntry(NOTIFICATIONS_ID, context.packageName, context.getString(R.string.setup_app_entry_notifications), builtinIcon(R.drawable.ic_car_notifications), CarAppKind.NOTIFICATIONS)
-        entries += CarAppEntry(WORKSPACE_ID, context.packageName, context.getString(R.string.workspace_title), builtinIcon(R.drawable.ic_car_settings), CarAppKind.WORKSPACE)
-        if (settings.phoneScreen && phoneScreenAllowed) {
+        if (!lite) entries += CarAppEntry(WORKSPACE_ID, context.packageName, context.getString(R.string.workspace_title), builtinIcon(R.drawable.ic_car_settings), CarAppKind.WORKSPACE)
+        if (lite && android.os.Build.VERSION.SDK_INT >= 25) {
+            val icon = runCatching { context.packageManager.getApplicationIcon(TUBE_PACKAGE).toBitmap(128, 128) }.getOrNull()
+            entries += CarAppEntry(TUBE_HOME_ID, context.packageName, "TubeHaus", icon ?: builtinIcon(R.drawable.ic_car_videos), CarAppKind.VIDEOS)
+        }
+        if (lite && phoneScreenAllowed) {
+            val icon = runCatching { context.packageManager.getApplicationIcon(TUBE_PACKAGE).toBitmap(128, 128) }.getOrNull()
+            entries += CarAppEntry(TUBE_ID, context.packageName, "TubeHaus · Chiếu", icon ?: builtinIcon(R.drawable.ic_phone_screen), CarAppKind.PHONE_SCREEN)
+        } else if (settings.phoneScreen && phoneScreenAllowed) {
             entries += CarAppEntry(PHONE_SCREEN_ID, context.packageName, context.getString(R.string.phone_section_title), builtinIcon(R.drawable.ic_phone_screen), CarAppKind.PHONE_SCREEN)
         }
         // Ordinary phone apps the user allowed onto the car screen (parked only by default; needs root/Shizuku).
         // Listed even when the package is hidden (see inAppList).
-        if (settings.standaloneApps && Privileged.now(context).appLauncher) {
+        if (!lite && settings.standaloneApps && Privileged.now(context).appLauncher) {
             val rules = settings.standaloneDrivingRules
             for (pkg in settings.standaloneAppPackages) {
                 val info = runCatching { context.packageManager.getApplicationInfo(pkg, 0) }.getOrNull() ?: continue
@@ -720,7 +765,10 @@ class CarRuntime(
                     isNavigation = isStandaloneNavigation(rules[pkg], isNavigationApp(pkg, if (android.os.Build.VERSION.SDK_INT >= 26) info.category else -1)))
             }
         }
-        if (settings.browser) {
+        tubeUrl = if (lite) settings.tubeServer else ""
+        if (tubeUrl.isNotEmpty()) {
+            entries += CarAppEntry(BROWSER_ID, context.packageName, "TubeHaus Web", builtinIcon(R.drawable.ic_car_browser), CarAppKind.BROWSER)
+        } else if (settings.browser) {
             entries += CarAppEntry(BROWSER_ID, context.packageName, context.getString(R.string.browser_app_label), builtinIcon(R.drawable.ic_car_browser), CarAppKind.BROWSER)
         }
         if (HomeHub.config.value.hasContent) {
@@ -733,7 +781,9 @@ class CarRuntime(
         if (settings.carDataApp) {
             entries += CarAppEntry(CAR_DATA_ID, context.packageName, context.getString(R.string.car_data_app_label), builtinIcon(R.drawable.ic_car_data), CarAppKind.CAR_DATA)
         }
-        if (settings.videos) {
+        if (lite) {
+            entries += CarAppEntry(VIDEOS_ID, context.packageName, "TubeHaus Player", builtinIcon(R.drawable.ic_car_videos), CarAppKind.VIDEOS)
+        } else if (settings.videos) {
             entries += CarAppEntry(VIDEOS_ID, context.packageName, context.getString(R.string.videos_app_label), builtinIcon(R.drawable.ic_car_videos), CarAppKind.VIDEOS)
         }
         for (m in messaging) {
@@ -742,7 +792,15 @@ class CarRuntime(
         }
         // The order chosen on the phone first, then alphabetical.
         val order = settings.appOrder.withIndex().associate { (i, k) -> k to i }
-        entries.sortWith(compareBy<CarAppEntry>({ order[orderKey(it)] ?: Int.MAX_VALUE }, { it.label.lowercase() }))
+        entries.sortWith(compareBy<CarAppEntry>({ when {
+            it.id == TUBE_HOME_ID -> -6
+            lite && it.packageName == MOCHY -> -5
+            lite && it.packageName in portraitVideoApps -> -4
+            lite && it.id == VIDEOS_ID -> -3
+            it.id == TUBE_ID -> -2
+            it.id == BROWSER_ID && tubeUrl.isNotEmpty() -> -1
+            else -> order[orderKey(it)] ?: Int.MAX_VALUE
+        } }, { it.label.lowercase() }))
         // Not an app, so outside the user's order: always last, like Android Auto's "Exit".
         if (exitToCar != null) {
             entries += CarAppEntry(EXIT_ID, context.packageName, exitLabel ?: context.getString(R.string.dash_menu_exit_to_car),
@@ -1046,6 +1104,14 @@ class CarRuntime(
 
     val actions = object : CarActions {
         override fun openApp(app: CarAppEntry) {
+            if (app.id == TUBE_ID && lite && !carDriving && projection() != null &&
+                !context.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked) {
+                val phone = net.prototux.aare.mirror.MirrorTouchService.instance
+                context.packageManager.getLaunchIntentForPackage(TUBE_PACKAGE)?.let { intent ->
+                    runCatching { (phone ?: context).startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        .onFailure { net.prototux.aare.DiagLog.add("TubeHaus: launch failed (${it.javaClass.simpleName})") }
+                }
+            }
             // No screen of its own and not a recent app: the projection stays as it is until the car takes focus.
             if (app.kind == CarAppKind.EXIT) { exitToCar?.invoke(); return }
             start(app)
@@ -1407,7 +1473,7 @@ class CarRuntime(
                                 if (m != null) MediaVideoScreen(this, m, ui.drivingRestricted, mod)
                             }
                             CarAppKind.MESSAGING -> MessagingScreen(app, ui.drivingRestricted, this, mod)
-                            CarAppKind.PHONE_SCREEN -> MirrorScreen(this, ui.drivingRestricted, mod)
+                            CarAppKind.PHONE_SCREEN -> MirrorScreen(this, if (app.id == TUBE_ID) carDriving else ui.drivingRestricted, mod, app.id)
                             CarAppKind.STANDALONE -> {
                                 // isNavigation: a navigation app with the navigation rule, shown while driving.
                                 val shown = standaloneDisplay(settings.standaloneDrivingRules[app.packageName],
@@ -1416,9 +1482,18 @@ class CarRuntime(
                                 StandaloneAppScreen(this, shown != StandaloneDisplay.SHOWN, app.packageName, mod,
                                     audioOnly = shown == StandaloneDisplay.AUDIO_ONLY)
                             }
-                            CarAppKind.BROWSER -> BrowserScreen(this, ui.drivingRestricted, settings.browserUrl, mod)
+                            CarAppKind.BROWSER -> androidx.compose.runtime.key(app.id, tubeUrl) {
+                                if (app.packageName in portraitVideoApps) {
+                                    BrowserScreen(this, carDriving, "https://www.tiktok.com/", mod, app.id)
+                                } else BrowserScreen(this, if (tubeUrl.isEmpty()) ui.drivingRestricted else carDriving,
+                                    tubeUrl.ifEmpty { settings.browserUrl }, mod)
+                            }
                             CarAppKind.CAR_DATA -> CarDataScreen(mod)
-                            CarAppKind.VIDEOS -> VideosScreen(this, ui.drivingRestricted, settings, mod)
+                            CarAppKind.VIDEOS -> when {
+                                app.id == TUBE_HOME_ID -> net.prototux.aare.player.TubeHome(this, carDriving, mod)
+                                lite -> net.prototux.aare.player.TubePlayerScreen(this, carDriving, tubeUrl, mod)
+                                else -> VideosScreen(this, ui.drivingRestricted, settings, mod)
+                            }
                             CarAppKind.HOME -> HomeScreen(ui.home, actions, mod)
                             CarAppKind.OBD -> net.prototux.aare.ui.car.obd.ObdAppScreen(mod, ui.drivingRestricted, location = { carLocation })
                             CarAppKind.PHONE -> PhoneScreen(this, mod)
@@ -1479,6 +1554,8 @@ class CarRuntime(
         fun messagingId(pkg: String) = "messages:$pkg"
         fun standaloneId(pkg: String) = "standalone:$pkg"
         const val PHONE_SCREEN_ID = "phone-screen"
+        const val TUBE_ID = "tubehaus-lite"
+        const val TUBE_HOME_ID = "tubehaus-home"
         const val BROWSER_ID = "browser"
         const val CAR_DATA_ID = "car-data"
         const val WORKSPACE_ID = "vf6-workspace"

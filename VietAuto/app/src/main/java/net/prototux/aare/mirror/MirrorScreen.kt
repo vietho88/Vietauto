@@ -47,7 +47,8 @@ import net.prototux.aare.service.ProjectionService
  * sent and no touch replayed, while the phone is locked.
  */
 @Composable
-internal fun MirrorScreen(runtime: CarRuntime, driving: Boolean, modifier: Modifier) {
+internal fun MirrorScreen(runtime: CarRuntime, driving: Boolean, modifier: Modifier, screenId: String) {
+    val tube = screenId == CarRuntime.TUBE_ID
     val context = LocalContext.current
     val guidance by CarNotificationListener.guidance.collectAsState()
     val foreground by MirrorTouchService.foregroundApp.collectAsState()
@@ -55,23 +56,24 @@ internal fun MirrorScreen(runtime: CarRuntime, driving: Boolean, modifier: Modif
     // Driving: only when the app in front is known to be a navigation app. An unknown one (no
     // accessibility service) could be anything, a video included, even while a route is guiding.
     val locked = rememberKeyguardLocked()
-    val allowed = !locked && (!driving || (foreground != null && foreground in navApps))
+    val allowed = if (tube) net.prototux.aare.tubeVisible(driving, locked, foreground)
+        else !locked && (!driving || (foreground != null && foreground in navApps))
     var mirroring by remember { mutableStateOf(true) }
     // The screen-capture consent. Car audio through Shizuku, root or an audio policy never asks
     // for it, so the phone screen can be the only thing that needs it (#159).
     val consent = ProjectionService.state.collectAsState().value.audioCapture
 
-    DisposableEffect(Unit) {
-        val back: () -> Boolean = { MirrorTouchService.instance?.back() == true }
-        runtime.registerScreenBack(CarRuntime.PHONE_SCREEN_ID, back)
+    DisposableEffect(screenId, allowed) {
+        val back: () -> Boolean = { allowed && MirrorTouchService.instance?.back() == true }
+        runtime.registerScreenBack(screenId, back)
         onDispose {
-            runtime.unregisterScreenBack(CarRuntime.PHONE_SCREEN_ID, back)
+            runtime.unregisterScreenBack(screenId, back)
             PhoneMirror.detach()
         }
     }
 
     Box(modifier.background(Color.Black)) {
-        if (allowed) key(consent) {
+        if (allowed && (!tube || consent)) key(consent) {
             // A new view when the consent comes or goes, so the mirror starts as soon as it's given.
             // On a car with a knob and no touch, a cursor stands in for the finger.
             CursorPane(Modifier.fillMaxSize()) {
@@ -122,6 +124,10 @@ internal fun MirrorScreen(runtime: CarRuntime, driving: Boolean, modifier: Modif
         when {
             locked -> Placeholder(stringResource(R.string.mirror_locked_placeholder),
                 loading = false, icon = Icons.Rounded.Lock)
+            tube && driving -> Placeholder("TubeHaus chỉ hiển thị khi xe đỗ.", loading = false, icon = Icons.Rounded.PauseCircle)
+            tube && !consent -> Placeholder("Mở VietAuto trên điện thoại và chọn Cho phép chiếu màn hình.", loading = false, icon = Icons.Rounded.PhoneAndroid)
+            tube && MirrorTouchService.instance == null -> Placeholder("Bật Trợ năng VietAuto trên điện thoại rồi mở TubeHaus.", loading = false, icon = Icons.Rounded.TouchApp)
+            tube && !allowed -> Placeholder("Mở TubeHaus trên điện thoại. Nếu chưa cài, xem Trang chủ VietAuto.", loading = false, icon = Icons.Rounded.PhoneAndroid)
             !allowed -> Placeholder(
                 if (MirrorTouchService.instance == null) stringResource(R.string.mirror_driving_no_accessibility)
                 else stringResource(R.string.mirror_driving_nav_only),

@@ -94,6 +94,7 @@ internal const val HISTORY_MAX = 30
  */
 @Stable
 class CarUiState {
+    var showLiteApps by mutableStateOf(false)
     var night by mutableStateOf(true)
     var screen by mutableStateOf<CarScreen>(CarScreen.Dashboard)
     /**

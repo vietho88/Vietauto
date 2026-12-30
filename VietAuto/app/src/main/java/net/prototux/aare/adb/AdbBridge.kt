@@ -1,12 +1,13 @@
 package net.prototux.aare.adb
 
 import android.content.Context
+import net.prototux.aare.DriveMode
+import kotlinx.coroutines.flow.combine
 import io.github.muntashirakon.adb.android.AdbMdns
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import net.prototux.aare.debugcontrol.DebugAutomation
 import net.prototux.aare.debugcontrol.DebugPreferences
 import net.prototux.aare.privileged.Privileged
@@ -20,8 +21,30 @@ internal object AdbBridge {
     private var checks: kotlinx.coroutines.Job? = null
     private val mutable = MutableStateFlow(AdbBridgeState())
     val state = mutable.asStateFlow()
+    private val selected = MutableStateFlow(DriveMode.FULL)
+    val mode = selected.asStateFlow()
+    val disabled get() = selected.value == DriveMode.LITE
+
+    fun select(context: Context, next: DriveMode) {
+        val app = context.applicationContext
+        app.getSharedPreferences("adb_resume", 0).edit().putString("mode", next.name).apply()
+        selected.value = next
+        if (disabled) DebugAutomation.preferencesChanged(app)
+        if (disabled) app.stopService(android.content.Intent(app, AdbPairingService::class.java))
+        scope.launch {
+            synchronized(AdbBridge) {
+                if (disabled) {
+                    checks?.cancel()
+                    AdbClient.discard()
+                    mutable.value = mutable.value.disconnected()
+                    Privileged.refresh(app)
+                } else resume(app)
+            }
+        }
+    }
 
     @Synchronized fun pair(context: Context, port: String, code: String): Boolean {
+        if (disabled) return false
         require(AdbPairingInput.validPort(port) && AdbPairingInput.validCode(code)) { "Cổng hoặc mã ghép đôi không hợp lệ" }
         mutable.value = mutable.value.pairingStarted()
         return try {
@@ -35,13 +58,13 @@ internal object AdbBridge {
     }
 
     @Synchronized fun connect(context: Context, port: String, allowed: () -> Boolean = { true }): Boolean {
-        if (!allowed()) return false
+        if (disabled || !allowed()) return false
         require(AdbPairingInput.validPort(port)) { "Cổng kết nối không hợp lệ" }
         val client = AdbClient.get(context)
         // Previous pairing is stored by adbd and the client identity; app process may have restarted.
         mutable.value = AdbBridgeState(AdbPhase.PAIRED).connecting()
         return try {
-            val ok = (client.isConnected || client.connect("127.0.0.1", port.toInt())) && allowed()
+            val ok = (client.isConnected || client.connect("127.0.0.1", port.toInt())) && !disabled && allowed()
             if (!ok) AdbClient.discard(client)
             mutable.value = if (ok) mutable.value.connected() else mutable.value.disconnected()
             if (ok) {
@@ -56,7 +79,7 @@ internal object AdbBridge {
         }
     }
 
-    fun isConnected(context: Context): Boolean = mutable.value.phase == AdbPhase.CONNECTED
+    fun isConnected(context: Context): Boolean = !disabled && mutable.value.phase == AdbPhase.CONNECTED
     // After a Wi-Fi change the library can report connected even though openStream fails.
     // Only invalidate the exact client that failed. A delayed failure cannot close its successor.
     @Synchronized fun transportLost(context: Context, client: AdbClient) {
@@ -90,6 +113,7 @@ internal object AdbBridge {
     @Synchronized fun start(context: Context) {
         if (monitoring) return
         monitoring = true
+        selected.value = DriveMode.restore(context.getSharedPreferences("adb_resume", 0).getString("mode", null))
         val app = context.applicationContext
         scope.launch {
             while (isActive) {
@@ -105,7 +129,9 @@ internal object AdbBridge {
             }
         }
         scope.launch {
-            ProjectionService.state.map { it.connected }.distinctUntilChanged().collectLatest { car ->
+            combine(ProjectionService.state, mode) { session, m ->
+                session.connected && m != DriveMode.LITE
+            }.distinctUntilChanged().collectLatest { car ->
                 if (!car || android.os.Build.VERSION.SDK_INT < 30) return@collectLatest
                 try {
                     maintainSession(app)
@@ -117,7 +143,7 @@ internal object AdbBridge {
     }
 
     internal fun paused(app: Context) =
-        app.getSharedPreferences("adb_resume", Context.MODE_PRIVATE).getBoolean("paused", false)
+        disabled || app.getSharedPreferences("adb_resume", Context.MODE_PRIVATE).getBoolean("paused", false)
 
     internal fun pause(context: Context, value: Boolean) {
         context.getSharedPreferences("adb_resume", Context.MODE_PRIVATE)
@@ -223,6 +249,7 @@ internal object AdbBridge {
     }
 
     private fun canDiscover(app: Context, busy: Boolean): Boolean {
+        if (disabled) return false
         if (android.os.Build.VERSION.SDK_INT < 30) return false
         val folder = java.io.File(app.noBackupFilesDir, "adb_identity")
         val saved = folder.resolve("key.der").isFile && folder.resolve("cert.der").isFile

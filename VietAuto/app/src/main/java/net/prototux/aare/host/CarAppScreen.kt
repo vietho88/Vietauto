@@ -213,7 +213,11 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
         // its own owner, so the old one going away can't take the new one with it.
         // Only in a split pane: elsewhere the app is told of a new size on the same surface.
         if (!LocalInSplitPane.current) SizedMapSurface(modifier)
-        else BoxWithConstraints(modifier) { key(constraints.maxWidth, constraints.maxHeight) { SizedMapSurface(Modifier.fillMaxSize()) } }
+        else BoxWithConstraints(modifier) {
+            key(constraints.maxWidth, constraints.maxHeight, runtime.densityDpi) {
+                SizedMapSurface(Modifier.fillMaxSize())
+            }
+        }
     }
 
     @Composable
@@ -248,6 +252,7 @@ private class ConnectionTemplateHost(val conn: CarAppConnection, val runtime: Ca
     override fun mapScale(focusX: Float, focusY: Float, factor: Float) { conn.scale(focusX, focusY, factor) }
     override fun mapClick(x: Float, y: Float) { conn.click(x, y) }
 }
+
 
 /**
  * The dashboard card of a navigation app that runs full screen only: for

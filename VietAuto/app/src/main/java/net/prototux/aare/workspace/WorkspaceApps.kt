@@ -4,6 +4,14 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.graphics.drawable.toBitmap
 
+internal fun List<WorkspaceApp>.mapChoices(auto: Boolean): List<WorkspaceApp> {
+    val mobile = firstOrNull { it.pkg == WorkspaceConfig.MAPS_MOBILE }
+    return buildList {
+        if (auto) add(WorkspaceApp(WorkspaceConfig.MAPS_AUTO, "Google Maps Auto", mobile?.icon))
+        for (app in this@mapChoices) add(if (app === mobile) app.copy(label = "Google Maps Mobile") else app)
+    }
+}
+
 /** Launcher activities, not just apps already added to the car allow-list. Local device data only. */
 fun queryWorkspaceApps(context: Context): List<WorkspaceApp> {
     val pm = context.packageManager

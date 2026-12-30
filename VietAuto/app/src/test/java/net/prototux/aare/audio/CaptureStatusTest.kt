@@ -41,6 +41,17 @@ class CaptureStatusTest {
         assertEquals(State.NOT_AVAILABLE, r.of(SHIZUKU_POLICY).state)
     }
 
+    @Test fun screenConsentWithoutMicrophonePermissionDoesNotOfferPlaybackCapture() {
+        val missingMic = setup(consent = true).copy(recordAudio = false)
+        val report = CaptureStatus.report(missingMic, null, emptyMap(), null)
+        assertFalse(missingMic.env.playbackCapture)
+        assertNull(report.active)
+        assertEquals(State.NEEDS_SETUP, report.of(PLAYBACK_CAPTURE).state)
+        assertEquals(Reason.NO_RECORD_AUDIO, report.of(PLAYBACK_CAPTURE).reason)
+        val allowed = CaptureStatus.report(missingMic.copy(recordAudio = true), null, emptyMap(), null)
+        assertEquals(PLAYBACK_CAPTURE, allowed.active)
+    }
+
     @Test fun rootFoundButNotAllowedIsSomethingToSetUp() {
         val r = CaptureStatus.report(setup(rootFound = true), null, emptyMap(), null)
         assertEquals(State.NEEDS_SETUP, r.of(ROOT_POLICY).state)

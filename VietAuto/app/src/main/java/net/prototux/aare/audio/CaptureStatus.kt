@@ -20,13 +20,14 @@ object CaptureStatus {
         /** A screen-capture consent is held. */
         val consent: Boolean,
         val adb: Boolean = false,
+        val recordAudio: Boolean = true,
     ) {
         val env: CaptureOrder.Env get() = CaptureOrder.Env(
             adb = adb && sdk >= S,
             privileged = privileged,
             shizuku = sdk >= S && shizukuRunning && shizukuAllowed,
             root = sdk >= S && rootAllowed,
-            playbackCapture = sdk >= Q && consent,
+            playbackCapture = sdk >= Q && consent && recordAudio,
         )
     }
 
@@ -55,7 +56,7 @@ object CaptureStatus {
 
     enum class Reason {
         NOT_SYSTEM_APP, ANDROID_TOO_OLD, NOT_ROOTED, ROOT_NOT_ALLOWED,
-        SHIZUKU_NOT_INSTALLED, SHIZUKU_NOT_RUNNING, SHIZUKU_NOT_ALLOWED, ADB_OFF, NO_CONSENT,
+        SHIZUKU_NOT_INSTALLED, SHIZUKU_NOT_RUNNING, SHIZUKU_NOT_ALLOWED, ADB_OFF, NO_CONSENT, NO_RECORD_AUDIO,
     }
 
     data class Entry(
@@ -119,7 +120,11 @@ object CaptureStatus {
             CaptureMethod.SHIZUKU -> listOfNotNull(root, shizuku).let { all ->
                 all.firstOrNull { it.state == State.NEEDS_SETUP } ?: all.firstOrNull() ?: none(Reason.NOT_ROOTED)
             }.copy(method = m)
-            CaptureMethod.PLAYBACK_CAPTURE -> if (setup.sdk < Q) none(Reason.ANDROID_TOO_OLD) else setUp(Reason.NO_CONSENT)
+            CaptureMethod.PLAYBACK_CAPTURE -> when {
+                setup.sdk < Q -> none(Reason.ANDROID_TOO_OLD)
+                !setup.recordAudio -> setUp(Reason.NO_RECORD_AUDIO)
+                else -> setUp(Reason.NO_CONSENT)
+            }
         }
     }
 

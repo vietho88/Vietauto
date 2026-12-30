@@ -172,6 +172,7 @@ object SettingsBackup {
      * each new setting gets a decision about the backup.
      */
     val NOT_BACKED_UP: Set<String> = setOf(
+        "tube_server", // Private server URL may contain a token or local hostname.
         "defaults_settled", // whether this install's defaults were set up
         "last_workspace_slot", // Local focus history, not a workspace configuration.
         "vf6_passenger_profile_v3", // one-time install/upgrade profile marker, never imported

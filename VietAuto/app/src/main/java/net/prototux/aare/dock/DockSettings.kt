@@ -88,7 +88,7 @@ fun DockSettings(settings: Settings, previewApps: List<WorkspaceApp>? = null) {
         }
         DockCard {
             DockToggle(R.string.dock_enabled, config.enabled, onChange = { save(config.copy(enabled = it)) })
-            Text("Chạm đồng hồ trên Dock để đổi độ sáng vùng ứng dụng theo ba mức. Dock ngang hiển thị cả pin và nhiệt độ pin điện thoại.", style = MaterialTheme.typography.bodySmall)
+            Text("Chạm đồng hồ trên Dock để đổi độ sáng vùng ứng dụng theo ba mức.", style = MaterialTheme.typography.bodySmall)
             DockToggle(R.string.dock_music_widget, config.musicWidget, R.string.dock_music_widget_hint) { save(config.copy(musicWidget = it)) }
             DockChoice(stringResource(R.string.dock_position), DockPosition.entries, config.position, { it.labelRes }) { save(config.copy(position = it)) }
             DockChoice(stringResource(R.string.dock_size), DockSize.entries, config.size, { it.labelRes }) { save(config.copy(size = it)) }
@@ -172,7 +172,7 @@ fun DockSettings(settings: Settings, previewApps: List<WorkspaceApp>? = null) {
         text = { Text(stringResource(R.string.dock_restore_body)) }, confirmButton = { TextButton(onClick = { save(DockConfig()); restore = false }) { Text(stringResource(R.string.dock_restore)) } },
         dismissButton = { TextButton(onClick = { restore = false }) { Text(stringResource(R.string.common_cancel)) } })
     if (addAction) AlertDialog(onDismissRequest = { addAction = false }, title = { Text(stringResource(R.string.dock_add_action)) }, text = {
-        Column { listOf(DockKind.BACK, DockKind.APPS, DockKind.RUNNING, DockKind.LAYOUT, DockKind.HOME, DockKind.COMMUTE, DockKind.TRIP, DockKind.AMOLED, DockKind.CLOCK).forEach { kind ->
+        Column { listOf(DockKind.BACK, DockKind.APPS, DockKind.LAYOUT, DockKind.HOME, DockKind.COMMUTE, DockKind.TRIP, DockKind.AMOLED, DockKind.CLOCK).forEach { kind ->
             TextButton(enabled = config.entries.none { it.kind == kind }, onClick = { append(DockEntry(kind = kind)); addAction = false }, modifier = Modifier.fillMaxWidth()) {
                 Icon(kind.icon, null); Spacer(Modifier.width(12.dp)); Text(stringResource(kind.labelRes))
             }
@@ -285,7 +285,7 @@ private fun DockComboEditor(entry: DockEntry, apps: List<WorkspaceApp>, onDismis
         }
     }, confirmButton = {
         val selected = config.packages.take(config.panes)
-        TextButton(enabled = selected.all { it != null && (it == WorkspaceConfig.DASHBOARD || apps.any { a -> a.pkg == it }) }, onClick = {
+        TextButton(enabled = selected.all { it != null && (WorkspaceConfig.builtIn(it) || apps.any { a -> a.pkg == it }) }, onClick = {
             val autoTitle = selected.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg }?.label }.joinToString(" + ")
             onSave(entry.copy(title = title.trim().ifBlank { autoTitle }, snapshot = config.snapshot()))
         }) { Text(stringResource(R.string.dock_combo_save)) }

@@ -23,14 +23,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import net.prototux.aare.R
 import net.prototux.aare.notify.CarNotificationListener
 import net.prototux.aare.ui.car.carClickable
+import net.prototux.aare.ui.car.MOCHY
 
-/** A VietAuto mini player following the active YouTube Music or Spotify session, not an Android AppWidget host. */
+internal fun dockMusicSource(pkg: String) = pkg == MOCHY || pkg == MUSIC_PACKAGE || pkg == "com.spotify.music"
+
+/** Follow the active music session without claiming other apps' media controls. */
 @Composable
 internal fun DockMusicWidget(modifier: Modifier, vertical: Boolean, onOpen: (String) -> Unit) {
     val context = LocalContext.current
@@ -41,7 +43,7 @@ internal fun DockMusicWidget(modifier: Modifier, vertical: Boolean, onOpen: (Str
         if (manager == null) return@produceState
         while (true) {
             val next = runCatching { manager.getActiveSessions(listener)
-                .filter { it.packageName == MUSIC_PACKAGE || it.packageName == "com.spotify.music" }
+                .filter { dockMusicSource(it.packageName) }
                 .maxByOrNull { if (it.playbackState?.state == PlaybackState.STATE_PLAYING) 1 else 0 } }.getOrNull()
             if (next?.sessionToken != value?.sessionToken) value = next
             delay(2000)
@@ -75,16 +77,24 @@ internal fun DockMusicWidget(modifier: Modifier, vertical: Boolean, onOpen: (Str
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(20.dp)
     val title = metadata?.getString(MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }
-        ?: if (pkg == "com.spotify.music") "Spotify" else stringResource(R.string.dock_music_empty)
-    val artist = metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty()
+        ?: when (pkg) {
+            MOCHY -> "Mochy"
+            "com.spotify.music" -> "Spotify"
+            else -> stringResource(R.string.dock_music_empty)
+        }
     val art = metadata?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: metadata?.getBitmap(MediaMetadata.METADATA_KEY_ART)
     val playing = playback?.state == PlaybackState.STATE_PLAYING
     val actions = playback?.actions ?: 0L
     @Composable fun cover() {
-        Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(colors.primaryContainer)
-            .carClickable(RoundedCornerShape(10.dp), onClick = { onOpen(pkg) }), contentAlignment = Alignment.Center) {
-            if (art != null) Image(art.asImageBitmap(), if (pkg == "com.spotify.music") "Mở Spotify" else stringResource(R.string.dock_music_open), Modifier.fillMaxSize())
-            else Icon(Icons.Rounded.MusicNote, if (pkg == "com.spotify.music") "Mở Spotify" else stringResource(R.string.dock_music_open), Modifier.size(22.dp), tint = colors.onPrimaryContainer)
+        Box(Modifier.size(48.dp).carClickable(shape) { onOpen(pkg) }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
+                if (art != null) Image(art.asImageBitmap(), title, Modifier.fillMaxSize())
+                else Icon(Icons.Rounded.MusicNote, when (pkg) {
+                    MOCHY -> "Mở Mochy"
+                    "com.spotify.music" -> "Mở Spotify"
+                    else -> stringResource(R.string.dock_music_open)
+                }, Modifier.size(22.dp), tint = colors.onPrimaryContainer)
+            }
         }
     }
     @Composable fun control(icon: ImageVector, label: String, supported: Boolean, command: (MediaController) -> Unit) {
@@ -94,29 +104,38 @@ internal fun DockMusicWidget(modifier: Modifier, vertical: Boolean, onOpen: (Str
             Icon(icon, label, Modifier.size(24.dp), tint = colors.onSurface.copy(alpha = if (controller != null && supported) 1f else .3f))
         }
     }
-    @Composable fun buttons() {
-        control(Icons.Rounded.SkipPrevious, "Bài trước", actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L) { it.transportControls.skipToPrevious() }
-        control(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Tạm dừng" else "Phát nhạc",
-            actions and (PlaybackState.ACTION_PLAY_PAUSE or if (playing) PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY) != 0L) {
-            if (playing) it.transportControls.pause() else it.transportControls.play()
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val room = if (vertical) maxHeight else maxWidth
+        val slots = if (controller == null) 1 else (room / 48.dp).toInt().coerceIn(1, 4)
+        @Composable fun buttons() {
+            if (controller == null || slots >= 2) cover()
+            if (controller == null) return
+            if (slots == 4) control(Icons.Rounded.SkipPrevious, "Bài trước",
+                actions and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L) { it.transportControls.skipToPrevious() }
+            control(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Tạm dừng" else "Phát nhạc",
+                actions and (PlaybackState.ACTION_PLAY_PAUSE or if (playing) PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY) != 0L) {
+                if (playing) it.transportControls.pause() else it.transportControls.play()
+            }
+            if (slots >= 3) control(Icons.Rounded.SkipNext, "Bài tiếp",
+                actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L) { it.transportControls.skipToNext() }
         }
-        control(Icons.Rounded.SkipNext, "Bài tiếp", actions and PlaybackState.ACTION_SKIP_TO_NEXT != 0L) { it.transportControls.skipToNext() }
-    }
-    if (vertical) Column(modifier.clip(shape).background(colors.surfaceContainerHigh).padding(vertical = 4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) { cover(); buttons() }
-    else Row(modifier.clip(shape).background(colors.surfaceContainerHigh).padding(horizontal = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        cover()
-        Column(Modifier.weight(1f).carClickable(shape, onClick = { onOpen(pkg) })) {
-            Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = colors.onSurface, style = MaterialTheme.typography.bodyMedium)
-            Text(artist.ifBlank { if (pkg == MUSIC_PACKAGE) "YouTube Music" else "Spotify" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = colors.onSurfaceVariant, style = MaterialTheme.typography.labelSmall)
-            if (duration > 0) Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(3.dp)).background(colors.surfaceVariant)) {
+        val span = 48.dp * slots
+        val card = Modifier.clip(shape).background(colors.primary.copy(alpha = .10f))
+        if (vertical) Column(card.height(span), horizontalAlignment = Alignment.CenterHorizontally) { buttons() }
+        else Box(card.width(span)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { buttons() }
+            if (duration > 0) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .padding(horizontal = 12.dp).height(2.dp).background(colors.surfaceVariant)) {
                 Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(colors.primary))
             }
         }
-        buttons()
     }
+}
+
+// Reserve one touch target for music and only add whole controls in leftover space.
+internal fun musicLimit(available: Float, shortcuts: Float): Float {
+    val slots = ((available - shortcuts) / 48f).toInt().coerceIn(1, 4)
+    return (slots * 48f).coerceAtMost(available.coerceAtLeast(0f))
 }
 
 internal fun songProgress(position: Long, duration: Long, elapsed: Long, speed: Float): Float {

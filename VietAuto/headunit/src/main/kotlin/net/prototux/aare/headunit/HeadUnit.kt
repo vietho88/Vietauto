@@ -236,11 +236,16 @@ class HeadUnit(
     // ------------------------------------------------------------------ input
 
     /** A touch in video coordinates; [action] is a PointerAction. */
-    fun touch(action: PointerAction, x: Int, y: Int) {
+    fun touch(action: PointerAction, x: Int, y: Int, secondX: Int? = null) {
         if (!tlsUp) return
+        val event = TouchEvent.newBuilder().setAction(action)
+            .addPointerData(TouchEvent.Pointer.newBuilder().setX(x.coerceAtLeast(0)).setY(y.coerceAtLeast(0)).setPointerId(0))
+        if (secondX != null) {
+            event.addPointerData(TouchEvent.Pointer.newBuilder().setX(secondX.coerceAtLeast(0)).setY(y.coerceAtLeast(0)).setPointerId(1))
+        }
+        event.setActionIndex(if (action == PointerAction.ACTION_POINTER_DOWN || action == PointerAction.ACTION_POINTER_UP) 1 else 0)
         send(chInput, InputMsg.INPUT_REPORT, InputReport.newBuilder().setTimestamp(System.nanoTime() / 1000)
-            .setTouchEvent(TouchEvent.newBuilder().setAction(action).setActionIndex(0)
-                .addPointerData(TouchEvent.Pointer.newBuilder().setX(x.coerceAtLeast(0)).setY(y.coerceAtLeast(0)).setPointerId(0)))
+            .setTouchEvent(event)
             .build())
     }
 

@@ -34,7 +34,7 @@ class AdbPairingService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (Build.VERSION.SDK_INT < 30) { stopSelf(); return START_NOT_STICKY }
+        if (AdbBridge.disabled || Build.VERSION.SDK_INT < 30) { stopSelf(); return START_NOT_STICKY }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Ghép đôi ADB VietAuto", NotificationManager.IMPORTANCE_HIGH))
         startForeground(ID, notification())
@@ -173,6 +173,7 @@ class AdbPairingService : Service() {
         @Volatile var running = false
             private set
         fun begin(context: Context, connectOnly: Boolean = false, automatic: Boolean = false) {
+            if (AdbBridge.disabled) return
             if (Build.VERSION.SDK_INT < 30) return
             context.startForegroundService(Intent(context, AdbPairingService::class.java).putExtra("automatic", automatic).setAction(if (connectOnly) CONNECT else "vietauto.adb.BEGIN"))
         }

@@ -652,13 +652,51 @@ private class DesktopHeadUnit(val opts: Map<String, String>, sim: Sim) {
     inner class ScreenPanel : JPanel() {
         @Volatile var image: BufferedImage? = null
         private var pressed = false
+        private var pinchCenter: Pair<Int, Int>? = null
+        private var radius = 0
 
         init {
             background = Color.BLACK
             val mouse = object : MouseAdapter() {
-                override fun mousePressed(e: MouseEvent) { requestFocusInWindow(); toVideo(e)?.let { pressed = true; hu?.touch(PointerAction.ACTION_DOWN, it.first, it.second) } }
-                override fun mouseDragged(e: MouseEvent) { if (pressed) toVideo(e, clamp = true)?.let { hu?.touch(PointerAction.ACTION_MOVED, it.first, it.second) } }
-                override fun mouseReleased(e: MouseEvent) { if (pressed) { pressed = false; toVideo(e, clamp = true)?.let { hu?.touch(PointerAction.ACTION_UP, it.first, it.second) } } }
+                override fun mousePressed(e: MouseEvent) {
+                    if (pressed) return
+                    requestFocusInWindow()
+                    val point = toVideo(e) ?: return
+                    val (x, y) = point
+                    pressed = true
+                    // Right-drag up/down simulates two fingers spreading/pinching.
+                    val edge = minOf(x, this@DesktopHeadUnit.width - 1 - x)
+                    if (SwingUtilities.isRightMouseButton(e) && edge > 4) {
+                        pinchCenter = point
+                        radius = minOf(100, edge / 2)
+                        hu?.touch(PointerAction.ACTION_DOWN, x - radius, y)
+                        hu?.touch(PointerAction.ACTION_POINTER_DOWN, x - radius, y, x + radius)
+                    } else hu?.touch(PointerAction.ACTION_DOWN, x, y)
+                }
+                override fun mouseDragged(e: MouseEvent) {
+                    if (!pressed) return
+                    val point = toVideo(e, clamp = true) ?: return
+                    val center = pinchCenter
+                    if (center == null) hu?.touch(PointerAction.ACTION_MOVED, point.first, point.second)
+                    else {
+                        val (x, y) = center
+                        val edge = minOf(x, this@DesktopHeadUnit.width - 1 - x)
+                        radius = (minOf(100, edge / 2) + y - point.second).coerceIn(2, edge)
+                        hu?.touch(PointerAction.ACTION_MOVED, x - radius, y, x + radius)
+                    }
+                }
+                override fun mouseReleased(e: MouseEvent) {
+                    if (!pressed) return
+                    pressed = false
+                    val center = pinchCenter
+                    pinchCenter = null
+                    if (center == null) toVideo(e, clamp = true)?.let { hu?.touch(PointerAction.ACTION_UP, it.first, it.second) }
+                    else {
+                        val (x, y) = center
+                        hu?.touch(PointerAction.ACTION_POINTER_UP, x - radius, y, x + radius)
+                        hu?.touch(PointerAction.ACTION_UP, x - radius, y)
+                    }
+                }
                 override fun mouseWheelMoved(e: MouseWheelEvent) { hu?.rotate(e.wheelRotation) }
             }
             addMouseListener(mouse); addMouseMotionListener(mouse); addMouseWheelListener(mouse)

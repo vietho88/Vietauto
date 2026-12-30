@@ -65,6 +65,9 @@ data class WorkspaceConfig(
     companion object {
         val RATIOS = listOf(0.5f, 0.6f, 0.7f)
         const val DASHBOARD = "@vf6-dashboard"
+        const val MAPS_AUTO = "@maps-auto"
+        const val MAPS_MOBILE = "com.google.android.apps.maps"
+        fun builtIn(pkg: String?) = pkg == DASHBOARD || pkg == MAPS_AUTO
         fun layoutsFor(count: Int): List<String> = when (count) {
             1 -> listOf("columns")
             2 -> listOf("columns", "rows")

@@ -86,6 +86,12 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Tv
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.FilterChip
+import net.prototux.aare.DriveMode
+import net.prototux.aare.adb.AdbBridge
+import net.prototux.aare.TUBE_PACKAGE
+import net.prototux.aare.player.TubePlayer
+import net.prototux.aare.player.tubePlaylist
+import net.prototux.aare.tubeServerValid
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -321,7 +327,9 @@ private fun FirstConnection(state: ProjectionService.State, refresh: Int, rechec
     val prefs = remember { ctx.getSharedPreferences("connection_guide", 0) }
     var collapsed by rememberSaveable { mutableStateOf(prefs.getBoolean("done", false)) }
     var skipAdb by rememberSaveable { mutableStateOf(false) }
-    val step = net.prototux.aare.permissions.connectionStep(bridge.launcherReady || skipAdb, !missing, state.connected)
+    val mode by AdbBridge.mode.collectAsState()
+    val lite = mode.lite(bridge.launcherReady)
+    val step = net.prototux.aare.permissions.connectionStep(mode != DriveMode.FULL || bridge.launcherReady || skipAdb, !missing, state.connected)
     LaunchedEffect(step) {
         if (step == 4) {
             prefs.edit().putBoolean("done", true).apply()
@@ -330,9 +338,9 @@ private fun FirstConnection(state: ProjectionService.State, refresh: Int, rechec
     }
     if (collapsed || step == 4) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            Text(if (bridge.launcherReady) "✓  ADB sẵn sàng" else "ADB chưa sẵn sàng", Modifier.weight(1f))
+            Text(if (lite) "Lite · Không cần ADB" else if (bridge.launcherReady) "✓  ADB sẵn sàng" else "ADB chưa sẵn sàng", Modifier.weight(1f))
             TextButton(onClick = {
-                if (step == 4) open(Page.ADB) else { skipAdb = false; collapsed = false }
+                if (step == 4) open(if (lite) Page.CONNECTION else Page.ADB) else { skipAdb = false; collapsed = false }
             }) { Text(if (step == 4) "Chi tiết" else "Tiếp tục thiết lập") }
         }
     } else {
@@ -366,6 +374,94 @@ private fun FirstConnection(state: ProjectionService.State, refresh: Int, rechec
                     Button(onClick = { open(Page.CONNECTION) }, modifier = Modifier.fillMaxWidth()) { Text("Thiết lập kết nối xe") }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun ModeCard(settings: Settings, state: ProjectionService.State, refresh: Int) {
+    val ctx = LocalContext.current
+    val mode by AdbBridge.mode.collectAsState()
+    val bridge by AdbBridge.state.collectAsState()
+    val lite = mode.lite(bridge.launcherReady)
+    val capture = rememberPlaybackCaptureRequest(fullScreen = true)
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Chế độ hoạt động", style = MaterialTheme.typography.titleMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DriveMode.entries.forEach { option ->
+                FilterChip(selected = option == mode, onClick = {
+                    if (option != mode) AdbBridge.select(ctx, option)
+                }, label = { Text(option.label) })
+            }
+        }
+        Text(when (mode) {
+            DriveMode.LITE -> "Đã tắt kết nối và dò ADB."
+            DriveMode.FULL -> "Dùng ADB để mở ứng dụng trên màn hình xe."
+            DriveMode.AUTO -> if (lite) "Đang dùng Lite. Tự chuyển sang Full khi ADB sẵn sàng."
+                else "Đang dùng Full. Tự chuyển về Lite khi mất ADB."
+        }, style = MaterialTheme.typography.bodyMedium)
+        if (lite) {
+            LiteAudioSetup(settings, state, refresh)
+            MochySettings(refresh)
+            if (android.os.Build.VERSION.SDK_INT >= 25) {
+                Text("TubeHaus · Trang chủ trực tuyến", style = MaterialTheme.typography.titleMedium)
+                Button(enabled = state.connected, onClick = {
+                    if (net.prototux.aare.host.CarRuntime.active?.openTubeHome() != true)
+                        android.widget.Toast.makeText(ctx, "Đợi xe đỗ và kết nối Lite sẵn sàng.", android.widget.Toast.LENGTH_SHORT).show()
+                }) { Text("Mở TubeHaus trên xe") }
+                Text("Khi xe đỗ, chọn TubeHaus trên màn hình xe để xem đề xuất và tìm video. Không cần máy chủ riêng, Trợ năng hay chiếu màn hình. Thư viện được lưu riêng trong VietAuto.",
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+            Text("TubeHaus Player · Tệp và máy chủ riêng", style = MaterialTheme.typography.titleMedium)
+            Text("Chọn video, mở TubeHaus Player trên xe khi đỗ rồi khóa máy. Không cần chia sẻ màn hình hay Trợ năng.",
+                style = MaterialTheme.typography.bodySmall)
+            val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                uri?.let(TubePlayer::chooseLocal)
+            }
+            OutlinedButton(onClick = { picker.launch(arrayOf("video/*")) }) { Text("Chọn tệp video trên máy") }
+            var server by remember { mutableStateOf(settings.tubeServer) }
+            var editing by rememberSaveable { mutableStateOf(false) }
+            TextButton(onClick = { editing = !editing }) { Text("Máy chủ TubeHaus cho video trực tuyến") }
+            if (editing) {
+                var url by rememberSaveable { mutableStateOf(server) }
+                val valid = url.isBlank() || tubeServerValid(url.trim())
+                androidx.compose.material3.OutlinedTextField(value = url, onValueChange = { url = it },
+                    label = { Text("Địa chỉ HTTPS · để trống để tắt") }, singleLine = true, isError = !valid)
+                Button(enabled = valid, onClick = {
+                    if (TubePlayer.selected?.tubeHls == true && url.trim() != server) TubePlayer.clear()
+                    server = url.trim()
+                    settings.tubeServer = server
+                    editing = false
+                }) { Text("Lưu") }
+            }
+            if (server.isNotBlank()) {
+                var link by remember { mutableStateOf("") }
+                val valid = tubePlaylist(server, link) != null
+                androidx.compose.material3.OutlinedTextField(value = link, onValueChange = { link = it.take(2048) },
+                    label = { Text("Dán liên kết TubeHaus hoặc YouTube") }, singleLine = true,
+                    isError = link.isNotBlank() && !valid)
+                Button(enabled = valid, onClick = {
+                    if (TubePlayer.chooseLink(server, link)) link = ""
+                }) { Text("Chọn cho TubeHaus Player") }
+            }
+            TubePlayer.selected?.let { video ->
+                Text("Đã chọn · " + video.title)
+                TextButton(onClick = TubePlayer::clear) { Text("Bỏ chọn video") }
+            }
+            Text("TubeHaus · Chiếu khi mở khóa", style = MaterialTheme.typography.titleMedium)
+            val launch = remember(refresh) { ctx.packageManager.getLaunchIntentForPackage(TUBE_PACKAGE) }
+            val touch = remember(refresh) { Capability.ACCESSIBILITY_TOUCH.granted(ctx) }
+            Text("Chiếu toàn màn hình điện thoại, kể cả thông báo. Giữ máy mở khóa và chọn TubeHaus trên xe.",
+                style = MaterialTheme.typography.bodySmall)
+            if (!state.audioCapture) Button(onClick = capture) { Text("Cho phép chiếu màn hình") }
+            if (!touch) TextButton(onClick = { ctx.openFix(Capability.ACCESSIBILITY_TOUCH) }) {
+                Text("Bật Trợ năng để nhận diện và điều khiển TubeHaus")
+            }
+            OutlinedButton(onClick = {
+                ctx.startSafely(launch ?: Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://biolend83.github.io/tubehaus/")))
+            }) { Text(if (launch == null) "Tải TubeHaus từ trang chính thức" else "Mở TubeHaus trên điện thoại") }
         }
     }
 }
@@ -410,7 +506,11 @@ private fun Home() {
                         when (tab) {
                             PhoneTab.HOME -> {
                                 item { Header() }
-                                item { net.prototux.aare.adb.AdbSetup(shortcut = true) }
+                                item { ModeCard(settings, state, refresh) }
+                                item {
+                                    if (AdbBridge.mode.collectAsState().value == DriveMode.FULL)
+                                        net.prototux.aare.adb.AdbSetup(shortcut = true)
+                                }
                                 item { FirstConnection(state, refresh, { refresh++ }) { page = it } }
                                 item { StatusCard(state) { page = Page.WORKSPACE } }
                                 item {
@@ -728,7 +828,7 @@ private fun StatusCard(state: ProjectionService.State, onSetup: () -> Unit) {
                     onDispose { settings.unregisterListener(listener) }
                 }
                 val apps = layout.packages.take(layout.panes).filterNotNull()
-                    .filterNot { it == net.prototux.aare.workspace.WorkspaceConfig.DASHBOARD }
+                    .filterNot { net.prototux.aare.workspace.WorkspaceConfig.builtIn(it) }
                 val started = apps.count { it in runtime.startedPanes }
                 Text(if (apps.isEmpty()) "Bố cục ${layout.panes} ô" else "Đã mở $started/${apps.size} ô ứng dụng",
                     style = MaterialTheme.typography.labelLarge, color = Color.White)

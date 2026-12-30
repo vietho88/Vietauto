@@ -68,11 +68,12 @@ import java.io.ByteArrayInputStream
  */
 /** Over the page's black: a glass theme's translucent toolbar and keyboard made solid (see OverMap). */
 @Composable
-internal fun BrowserScreen(runtime: CarRuntime, driving: Boolean, startUrl: String, modifier: Modifier) =
-    OverMap { BrowserContent(runtime, driving, startUrl, modifier) }
+internal fun BrowserScreen(runtime: CarRuntime, driving: Boolean, startUrl: String, modifier: Modifier,
+                           screenId: String = CarRuntime.BROWSER_ID) =
+    OverMap { BrowserContent(runtime, driving, startUrl, modifier, screenId) }
 
 @Composable
-private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: String, modifier: Modifier) {
+private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: String, modifier: Modifier, screenId: String) {
     val home = startUrl.ifBlank { Settings.BROWSER_DEFAULT_URL }
     var web by remember { mutableStateOf<WebView?>(null) }
     var currentUrl by remember { mutableStateOf(home) }
@@ -139,8 +140,8 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
                 else -> false
             }
         }
-        runtime.registerScreenBack(CarRuntime.BROWSER_ID, back)
-        onDispose { runtime.unregisterScreenBack(CarRuntime.BROWSER_ID, back) }
+        runtime.registerScreenBack(screenId, back)
+        onDispose { runtime.unregisterScreenBack(screenId, back) }
     }
 
     Box(modifier.background(Color.Black)) {
@@ -171,6 +172,17 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
                 )
                 ToolButton(Icons.Rounded.Home, stringResource(R.string.browser_home)) { openUrl(home) }
+                if (runtime.tubeServerForPlayer == home &&
+                    net.prototux.aare.player.tubePlaylist(home, currentUrl) != null) {
+                    androidx.compose.material3.Button(onClick = {
+                        val target = runtime.ui.app(CarRuntime.VIDEOS_ID)
+                        if (target != null && runtime.tubeServerForPlayer == home &&
+                            net.prototux.aare.player.TubePlayer.chooseLink(home, currentUrl, web?.title)) {
+                            web?.loadUrl("about:blank")
+                            runtime.actions.openApp(target)
+                        }
+                    }) { androidx.compose.material3.Text("Phát trên xe") }
+                }
             }
             // The page; on a car with a knob and no touch, a cursor stands in for the finger.
             CursorPane(Modifier.fillMaxWidth().weight(1f)) {
@@ -183,6 +195,7 @@ private fun BrowserContent(runtime: CarRuntime, driving: Boolean, startUrl: Stri
                             webChromeClient = WebChromeClient()
                             webViewClient = object : WebViewClient() {
                                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                                    if (screenId != CarRuntime.BROWSER_ID && request.url.scheme !in setOf("https", "http")) return true
                                     val u = request.url?.toString()
                                     if (isPlainHttpUrl(u)) {
                                         if (request.isForMainFrame) {

@@ -56,7 +56,6 @@ internal fun WorkspaceCarPicker(
     panes: List<String?>,
     running: Map<String, String>,
     choosePane: (Int) -> Unit,
-    closePane: (Int, String) -> Unit,
 ) {
     var query by remember(slot) { mutableStateOf("") }
     var editing by remember(slot) { mutableStateOf(false) }
@@ -114,16 +113,8 @@ internal fun WorkspaceCarPicker(
                                 WorkspaceConfig.DASHBOARD -> stringResource(R.string.workspace_dashboard)
                                 else -> apps.firstOrNull { it.pkg == pkg }?.label ?: pkg
                             }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.weight(1f)) {
-                                    val mark = if (index == slot) "✓ " else ""
-                                    PickerTile("${mark}Ô ${index + 1} · $name") { choosePane(index) }
-                                }
-                                if (live != null) {
-                                    RoundIcon(Icons.Rounded.Close, "Đóng $name trên xe", filled = false,
-                                        onClick = { closePane(index, pkg) })
-                                }
-                            }
+                            val mark = if (index == slot) "✓ " else ""
+                            PickerTile("${mark}Ô ${index + 1} · $name") { choosePane(index) }
                         }
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {

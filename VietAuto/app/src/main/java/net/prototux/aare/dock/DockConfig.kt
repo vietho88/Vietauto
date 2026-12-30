@@ -12,7 +12,7 @@ enum class DockPosition { BOTTOM, TOP, LEFT, RIGHT;
 enum class DockSize(val extent: Int, val icon: Int) { SMALL(48, 24), MEDIUM(52, 26), LARGE(58, 30), EXTRA_LARGE(64, 32) }
 enum class DockBackground { SOLID, GLASS, TRANSPARENT }
 enum class DockMode { PINNED, AUTO_HIDE, FLOATING }
-enum class DockKind { BACK, APPS, RUNNING, LAYOUT, HOME, COMMUTE, TRIP, APP, PRESET, DIVIDER, AMOLED, CLOCK }
+enum class DockKind { BACK, APPS, LAYOUT, HOME, COMMUTE, TRIP, APP, PRESET, DIVIDER, AMOLED, CLOCK }
 
 data class DockEntry(
     val id: String = UUID.randomUUID().toString(),
@@ -27,9 +27,9 @@ data class DockConfig(
     val enabled: Boolean = true,
     val position: DockPosition = DockPosition.BOTTOM,
     val size: DockSize = DockSize.MEDIUM,
-    val background: DockBackground = DockBackground.SOLID,
+    val background: DockBackground = DockBackground.GLASS,
     val rounded: Boolean = true,
-    val centered: Boolean = false,
+    val centered: Boolean = true,
     val mode: DockMode = DockMode.PINNED,
     val floatX: Float = .95f,
     val floatY: Float = .7f,
@@ -45,7 +45,7 @@ data class DockConfig(
             when (e.kind) {
                 DockKind.APP -> e.takeIf { validPackage(it.pkg) }?.copy(snapshot = null, title = e.title.take(60))
                 DockKind.PRESET -> e.snapshot?.snapshot()?.takeIf { c ->
-                    c.packages.take(c.panes).any { it != null } && c.packages.filterNotNull().all { validPackage(it) || it == WorkspaceConfig.DASHBOARD }
+                    c.packages.take(c.panes).any { it != null } && c.packages.filterNotNull().all { validPackage(it) || WorkspaceConfig.builtIn(it) }
                 }?.let { e.copy(pkg = null, title = e.title.trim().take(60), snapshot = it) }
                 else -> e.copy(pkg = null, title = "", snapshot = null)
             }
@@ -64,6 +64,14 @@ data class DockConfig(
         val clean = normalized().entries
         val pivot = clean.indexOfFirst { it.kind == DockKind.DIVIDER }
         return clean.take(pivot) to clean.drop(pivot + 1)
+    }
+
+    // Runtime entries are independent of the saved shortcut count and divider.
+    fun recentEntries(packages: List<String>): List<DockEntry> {
+        if (!enabled) return emptyList()
+        val pinned = entries.mapNotNull { it.pkg }.toSet()
+        return packages.distinct().filter { it !in pinned && (it == WorkspaceConfig.MAPS_AUTO || validPackage(it)) }
+            .map { DockEntry("recent:$it", DockKind.APP, it) }
     }
 
     fun move(id: String, delta: Int): DockConfig {
@@ -101,7 +109,7 @@ data class DockConfig(
         const val HIDE_AFTER_MS = 5_000L
         fun validPackage(pkg: String?) = pkg != null && pkg.length <= 250 && pkg.matches(Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+"))
         fun defaults() = listOf(DockEntry("back", DockKind.BACK), DockEntry("apps", DockKind.APPS),
-            DockEntry("running", DockKind.RUNNING), DockEntry("layout", DockKind.LAYOUT), DockEntry("divider", DockKind.DIVIDER),
+            DockEntry("layout", DockKind.LAYOUT), DockEntry("divider", DockKind.DIVIDER),
             DockEntry("amoled", DockKind.AMOLED), DockEntry("clock", DockKind.CLOCK), DockEntry("commute", DockKind.COMMUTE), DockEntry("trip", DockKind.TRIP), DockEntry("home", DockKind.HOME))
         fun parse(json: String?): DockConfig = runCatching {
             if (json == null || json.length > 96 * 1024) return DockConfig()
@@ -121,12 +129,6 @@ data class DockConfig(
                     if (upgraded.count { it.kind != DockKind.DIVIDER } >= 32) break
                     if (upgraded.none { it.kind == entry.kind || it.id == entry.id }) upgraded.add(index++, entry)
                 }
-            }
-            if (o.optInt("utilitiesVersion") < 2 && upgraded.none { it.kind == DockKind.RUNNING } &&
-                upgraded.count { it.kind != DockKind.DIVIDER } < 32) {
-                val index = upgraded.indexOfFirst { it.kind == DockKind.APPS } + 1
-                val id = generateSequence("running") { "_$it" }.first { key -> upgraded.none { it.id == key } }
-                upgraded.add(index, DockEntry(id, DockKind.RUNNING))
             }
             DockConfig(o.optBoolean("enabled", true), pick(o, "position", DockPosition.BOTTOM),
                 pick(o, "size", DockSize.MEDIUM), pick(o, "background", DockBackground.SOLID),

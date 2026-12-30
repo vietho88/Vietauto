@@ -27,10 +27,12 @@ class SameHostHttpDataSource(
     private val headers: Map<String, String>,
     private val origin: URL,
     private val allowLanHttp: Boolean,
+    private val webSession: Boolean = false,
 ) : BaseDataSource(/* isNetwork = */ true) {
 
-    class Factory(private val headers: Map<String, String>, private val origin: URL, private val allowLanHttp: Boolean) : DataSource.Factory {
-        override fun createDataSource(): DataSource = SameHostHttpDataSource(headers, origin, allowLanHttp)
+    class Factory(private val headers: Map<String, String>, private val origin: URL, private val allowLanHttp: Boolean,
+                  private val webSession: Boolean = false) : DataSource.Factory {
+        override fun createDataSource(): DataSource = SameHostHttpDataSource(headers, origin, allowLanHttp, webSession)
     }
 
     private var connection: HttpURLConnection? = null
@@ -48,7 +50,9 @@ class SameHostHttpDataSource(
             val requested = URL(dataSpec.uri.toString())
             // A playlist naming another server: the sign-in doesn't go there.
             if (!HomeHttp.redirectAllowed(origin, requested)) throw RedirectRefused("a URL on another server or over plain http refused")
-            connect(requested, headers + dataSpec.httpRequestHeaders, range(dataSpec.position, dataSpec.length), allowLanHttp)
+            if (webSession && !sameTubeOrigin(origin, requested)) throw RedirectRefused("Unexpected TubeHaus origin")
+            connect(requested, headers + dataSpec.httpRequestHeaders, range(dataSpec.position, dataSpec.length), allowLanHttp,
+                webSession = webSession)
         } catch (e: RedirectRefused) {
             throw HttpDataSource.HttpDataSourceException(e.message ?: "refused", e, dataSpec,
                 PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED, HttpDataSource.HttpDataSourceException.TYPE_OPEN)
@@ -163,15 +167,21 @@ class SameHostHttpDataSource(
             range: String?,
             allowLanHttp: Boolean,
             lookup: (String) -> Array<InetAddress> = InetAddress::getAllByName,
+            webSession: Boolean = false,
         ): Pair<HttpURLConnection, URL> {
             var current = url
             for (hop in 0..MAX_REDIRECTS) {
+                if (webSession && !sameTubeOrigin(url, current)) throw RedirectRefused("Unexpected TubeHaus redirect")
                 HomeNetwork.requireHomeAddress(current, allowLanHttp, lookup)
                 val c = current.openConnection() as HttpURLConnection
                 c.instanceFollowRedirects = false
                 c.connectTimeout = 8_000
                 c.readTimeout = 15_000
                 headers.forEach { (k, v) -> c.setRequestProperty(k, v) }
+                if (webSession) {
+                    android.webkit.CookieManager.getInstance().getCookie(current.toExternalForm())
+                        ?.let { c.setRequestProperty("Cookie", it) }
+                }
                 if (range != null) c.setRequestProperty("Range", range)
                 // Content-Length must be the bytes read.
                 c.setRequestProperty("Accept-Encoding", "identity")

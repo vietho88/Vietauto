@@ -1156,6 +1156,11 @@ internal fun Launcher(state: CarUiState, actions: CarActions, modifier: Modifier
             }
             CarKeyboard(KeyboardMode.Text, sink, Icons.Rounded.Search)
         }
+        if (state.showLiteApps && !keyboard && query.isBlank()) {
+            apps.firstOrNull { it.packageName == MOCHY }?.let {
+                MochyCard(state, actions, it)
+            }
+        }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(150.dp),
             modifier = Modifier.weight(1f),

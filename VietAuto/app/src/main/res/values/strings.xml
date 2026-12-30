@@ -1290,4 +1290,13 @@
     <string name="visualizer_art_background">Ảnh bìa làm nền</string>
     <string name="visualizer_art_background_subtitle">Ảnh bìa album, đã mờ, phía sau đang phát và trình hiển thị toàn màn hình.</string>
     <string name="setup_switch_visualizer_full_screen">Trình hiển thị toàn màn hình (trong khi di chuyển, cần có Chế độ hành khách)</string>
+    <string name="audio_why_no_record_audio">Cần quyền micro để thu âm thanh phát lại. Mở quyền ứng dụng và cho phép Micro.</string>
+    <string name="audio_lite_title">Âm thanh Lite</string>
+    <string name="audio_lite_disabled">Âm thanh xe đang tắt.</string>
+    <string name="audio_lite_ready">Đã chọn nguồn thu âm thanh. Trạng thái này chưa xác nhận loa xe có tiếng.</string>
+    <string name="audio_lite_needs_setup">Chưa có nguồn thu âm thanh dùng được cho xe.</string>
+    <string name="audio_lite_retry">Cấp lại quyền âm thanh</string>
+    <string name="audio_lite_setup">Thiết lập âm thanh Lite</string>
+    <string name="audio_lite_capture_hint">Nút này bật âm thanh xe, chọn Tự động và xin quyền micro, chia sẻ màn hình. Android hoặc ứng dụng nguồn vẫn có thể chặn thu âm thanh. Nếu xe vẫn im tiếng, thử phát khi điện thoại mở khóa và xuất nhật ký chẩn đoán.</string>
+    <string name="audio_open_app_permissions">Mở quyền ứng dụng</string>
 </resources>

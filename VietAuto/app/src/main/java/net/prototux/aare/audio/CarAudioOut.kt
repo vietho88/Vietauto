@@ -126,11 +126,18 @@ class CarAudioOut(
 
     private fun loop(rate: Int, channels: Int) {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-        if (!source.start()) {
+        val started = try {
+            source.start()
+        } catch (e: Exception) {
+            Log.w(TAG, "audio capture refused at start", e)
+            DiagLog.add("car audio ($label): capture start failed: ${e.javaClass.simpleName}")
+            false
+        }
+        if (!started) {
             // Not a failure to act on if stop() came meanwhile (a slow start outlasts its join).
             val wanted = running
             running = false
-            source.release()
+            runCatching { source.release() }.onFailure { Log.w(TAG, "release refused capture", it) }
             if (wanted) onFailed(Ended.REFUSED_AT_START)
             return
         }
@@ -247,12 +254,16 @@ class CarAudioOut(
             }
         } catch (e: Exception) {
             Log.w(TAG, "audio capture stopped", e)
+            // A thrown read is the same as EOF: let the session restart or fall back.
+            died = running
+            running = false
+            if (died) DiagLog.add("car audio ($label): capture stopped: ${e.javaClass.simpleName}")
         } finally {
             if (playing) { runCatching { noteStream(clock()); channel.stopPlayback() }; focus.request(false); stoppedAtMs = clock() }
             playing = false
             queued.clear()
             if (!guidance) PcmTap.close(this)
-            source.release()
+            runCatching { source.release() }.onFailure { Log.w(TAG, "release capture", it) }
             if (died) onFailed(Ended.DIED)
         }
     }

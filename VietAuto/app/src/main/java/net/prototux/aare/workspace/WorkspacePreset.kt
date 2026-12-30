@@ -23,7 +23,7 @@ internal fun WorkspaceConfig.snapshot(): WorkspaceConfig {
 
 internal fun WorkspaceConfig.available(allowed: Set<String>, installed: Set<String>): Boolean {
     val visible = packages.take(panes).filterNotNull()
-    return visible.isNotEmpty() && visible.all { it == WorkspaceConfig.DASHBOARD || (it in allowed && it in installed) }
+    return visible.isNotEmpty() && visible.all { WorkspaceConfig.builtIn(it) || (it in allowed && it in installed) }
 }
 
 /** A dock tap is a transaction: render a preview, but persist only after all the
@@ -40,7 +40,7 @@ internal class WorkspacePresetChange(
         var result = before.copy(panes = target.panes, ratio = target.ratio, layout = target.layout).resetSizes()
         for (slot in 0 until target.panes) result = result.select(slot, target.packages[slot])
         after = result.copy(splitWeights = target.splitWeights + result.splitWeights).normalized()
-        after.packages.take(after.panes).filterNotNull().filterTo(waiting) { it != WorkspaceConfig.DASHBOARD }
+        after.packages.take(after.panes).filterNotNull().filterTo(waiting) { !WorkspaceConfig.builtIn(it) }
     }
 
     fun valid(active: WorkspacePresetChange?, current: WorkspaceConfig, canEdit: Boolean,

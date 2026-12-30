@@ -92,7 +92,7 @@ import net.prototux.aare.media.formatTime
  * Jellyfin video also has its [jellyfinId]: the player asks the server how to play it (as it is,
  * or re-encoded to the bitrate cap) and falls back to [uri].
  */
-data class VideoItem(val uri: String, val title: String, val subtitle: String? = null, val jellyfinId: String? = null, val liveChannelId: String? = null) {
+data class VideoItem(val uri: String, val title: String, val subtitle: String? = null, val jellyfinId: String? = null, val liveChannelId: String? = null, val tubeHls: Boolean = false) {
     /** A Jellyfin Live TV channel: no end, no seeking, no carrying on where it was left. */
     val live: Boolean get() = liveChannelId != null
 }
@@ -167,7 +167,7 @@ fun VideoPlayerScreen(
                     player.prepare()
                     return
                 }
-                error = e.errorCodeName
+                error = if (item.tubeHls) "Không phát được HLS. Kiểm tra máy chủ và đăng nhập TubeHaus Web. " + e.errorCodeName else e.errorCodeName
             }
         }
         player.addListener(listener)
@@ -187,8 +187,8 @@ fun VideoPlayerScreen(
     // What to play: the URI, or for Jellyfin what the server says (the file, or a re-encode).
     LaunchedEffect(item.uri) {
         var url = item.uri
-        var hls = false
-        var headers: Map<String, String>? = null
+        var hls = item.tubeHls
+        var headers: Map<String, String>? = if (item.tubeHls) emptyMap() else null
         val id = item.jellyfinId
         val liveId = item.liveChannelId
         val account = if (id != null || liveId != null) JellyfinAccount.load(settings) else null
@@ -254,7 +254,7 @@ fun VideoPlayerScreen(
         if (h != null) {
             // Jellyfin: every request (playlists, segments, the file) carries the sign-in, so a
             // redirect is followed only on the same server (SameHostHttpDataSource).
-            val http = SameHostHttpDataSource.Factory(h, java.net.URL(account?.server ?: url), account?.allowLanHttp == true)
+            val http = SameHostHttpDataSource.Factory(h, java.net.URL(account?.server ?: url), account?.allowLanHttp == true, item.tubeHls)
             player.setMediaSource(DefaultMediaSourceFactory(http).createMediaSource(media.build()))
         } else player.setMediaItem(media.build())
         val resume = if (item.live) 0L else VideosMemory.resumeAt(item.uri)

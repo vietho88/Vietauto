@@ -177,12 +177,16 @@ internal fun MapScaffold(
     ReportAreas(registry, panState)
 }
 
-/** The dashboard card: the map alone, plus [overlay] if the template keeps one there; taps go to the card. */
+/** Dashboard taps open the card. Split panes interact directly with the app's map surface. */
 @Composable
 private fun CompactMapScaffold(modifier: Modifier, overlay: (@Composable BoxWithConstraintsScope.() -> Unit)?) {
     val registry = remember { ObstructionRegistry() }
     val gutter = LocalCarDimens.current.gutter
     Box(modifier.fillMaxSize().onGloballyPositioned { registry.map = it.boundsInRoot() }) {
+        if (net.prototux.aare.ui.car.LocalInSplitPane.current) {
+            // Keep the input layer below the template controls, in surface-local pixels.
+            Box(Modifier.fillMaxSize().mapGestures(LocalTemplateHost.current, canPan = { true }) {})
+        }
         if (overlay != null) {
             CompositionLocalProvider(LocalObstructions provides registry, LocalInCard provides true) {
                 BoxWithConstraints(Modifier.fillMaxSize().padding(gutter)) { overlay() }

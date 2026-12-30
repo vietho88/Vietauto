@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Headphones
@@ -144,10 +145,17 @@ internal fun StandaloneAppScreen(
     Box(modifier.background(Color.Black)) {
         if (!driving) {
             // On a car with a knob and no touch, a cursor stands in for the finger.
-            CursorPane(Modifier.fillMaxSize()) {
+            val frame = if (packageName in portraitVideoApps)
+                Modifier.align(Alignment.Center).then(Modifier.layout { measurable, limits ->
+                    val w = minOf(limits.maxWidth, limits.maxHeight * 9 / 16).coerceAtLeast(1)
+                    val h = minOf(limits.maxHeight, w * 2).coerceAtLeast(1)
+                    val child = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+                    layout(w, h) { child.place(0, 0) }
+                }) else Modifier.fillMaxSize()
+            CursorPane(frame) {
                 LaunchedAppSurface(model, session, packageName, runtime.densityDpi, Modifier.fillMaxSize(),
-                    start = { helper, surface, w, h -> helper.keyboardInCar(!runtime.ui.drivingRestricted); helper.start(surface, w, h, runtime.densityDpi, packageName, runtime.settings.standaloneKeepScreenAwake) },
-                    resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly, previewView = previewView)
+                    start = { helper, surface, w, h -> helper.keyboardInCar(!runtime.ui.drivingRestricted); helper.start(surface, w, h, displayDpi(w, h, runtime.densityDpi, packageName), packageName, runtime.settings.standaloneKeepScreenAwake) },
+                    resumeAfterDrive = resumeAfterDrive, audioOnly = audioOnly, previewView = previewView, adaptPane = true)
             }
             if (showPhoneAppLabel) {
                 // A quiet reminder that this isn't an Android Auto app.
@@ -212,6 +220,7 @@ internal fun LaunchedAppSurface(
     resumeAfterDrive: Boolean = false,
     audioOnly: Boolean = false,
     previewView: java.util.concurrent.atomic.AtomicReference<TextureView?>? = null,
+    adaptPane: Boolean = false,
 ) {
     // This surface's number: what a view that outlived it sends still belongs to it, not to the next.
     val number = remember(model) { AtomicInteger() }
@@ -224,6 +233,14 @@ internal fun LaunchedAppSurface(
     val latestDpi by rememberUpdatedState(dpi)
     val latestResumeAfterDrive by rememberUpdatedState(resumeAfterDrive)
     val latestAudioOnly by rememberUpdatedState(audioOnly)
+    val phoneDpi = LocalContext.current.applicationContext.resources.displayMetrics.densityDpi
+    fun picture(st: SurfaceTexture, w: Int, h: Int): Picture {
+        if (!adaptPane) return Picture(Surface(st), w, h)
+        val (width, height) = paneBuffer(w, h, packageName, phoneDpi)
+        st.setDefaultBufferSize(width, height)
+        return Picture(Surface(st), width, height)
+    }
+    fun density(p: Picture) = if (adaptPane) displayDpi(p.width, p.height, latestDpi, packageName) else latestDpi
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { ctx ->
             TextureView(ctx).apply {
@@ -231,15 +248,17 @@ internal fun LaunchedAppSurface(
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     // A new Surface at each callback: the session releases it when the next one replaces it.
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                        val frame = picture(st, w, h)
                         session.surfaceAvailable(
                             LaunchEvent.SurfaceAvailable(number.get(), latestResumeAfterDrive, latestAudioOnly),
-                            Picture(Surface(st), w, h), latestDpi,
+                            frame, density(frame),
                             start = { helper, picture -> latestStart(helper, picture.surface, picture.width, picture.height) },
                             onStarted = { latestOnStarted(it) },
                         )
                     }
                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
-                        session.surfaceResized(Picture(Surface(st), w, h), latestDpi)
+                        val frame = picture(st, w, h)
+                        session.surfaceResized(frame, density(frame))
                     }
                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                         model.send(LaunchEvent.SurfaceDestroyed)
@@ -257,14 +276,17 @@ internal fun LaunchedAppSurface(
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
             val t0 = down.uptimeMillis
-            session.touch(t0, t0, MotionEvent.ACTION_DOWN, down.position.x, down.position.y, 0)
+            val buffer = if (adaptPane) paneBuffer(size.width, size.height, packageName, phoneDpi) else null
+            val sx = buffer?.first?.toFloat()?.div(size.width) ?: 1f
+            val sy = buffer?.second?.toFloat()?.div(size.height) ?: 1f
+            session.touch(t0, t0, MotionEvent.ACTION_DOWN, down.position.x * sx, down.position.y * sy, 0)
             down.consume()
             while (true) {
                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                 if (change.pressed) {
-                    session.touch(t0, change.uptimeMillis, MotionEvent.ACTION_MOVE, change.position.x, change.position.y, 0)
+                    session.touch(t0, change.uptimeMillis, MotionEvent.ACTION_MOVE, change.position.x * sx, change.position.y * sy, 0)
                 } else {
-                    session.touch(t0, change.uptimeMillis, MotionEvent.ACTION_UP, change.position.x, change.position.y, 0)
+                    session.touch(t0, change.uptimeMillis, MotionEvent.ACTION_UP, change.position.x * sx, change.position.y * sy, 0)
                     change.consume()
                     break
                 }

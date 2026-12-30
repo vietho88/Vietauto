@@ -210,6 +210,40 @@ class CarAudioOutTest {
         assertEquals(listOf(true, false), r.focus.requests)
     }
 
+    @Test fun aThrownStartReportsRefusalAndReleasesTheSource() {
+        checkThrownCapture(inStart = true)
+    }
+
+    @Test fun aThrownReadReportsDeathAndReleasesTheSource() {
+        checkThrownCapture(inStart = false)
+    }
+
+    private fun checkThrownCapture(inStart: Boolean) {
+        val released = AtomicInteger()
+        val started = AtomicInteger()
+        val failed = CountDownLatch(1)
+        val endings = java.util.Collections.synchronizedList(mutableListOf<CarAudioOut.Ended>())
+        val source = object : PcmSource {
+            override fun start(): Boolean {
+                if (inStart) throw SecurityException("capture permission revoked")
+                return true
+            }
+            override fun read(buf: ByteArray, offset: Int, length: Int): Int = throw IllegalStateException("audio server stopped")
+            override fun release() { released.incrementAndGet() }
+        }
+        val sink = FakeSink(AudioStreamType.AUDIO_STREAM_MEDIA)
+        val out = CarAudioOut(source, sink, FakeFocus(true),
+            onStarted = { started.incrementAndGet() }, onFailed = { endings += it; failed.countDown() })
+        out.start()
+        try {
+            assertTrue("capture failure reaches session recovery", failed.await(5, TimeUnit.SECONDS))
+        } finally { out.stop() }
+        assertEquals(listOf(if (inStart) CarAudioOut.Ended.REFUSED_AT_START else CarAudioOut.Ended.DIED), endings)
+        assertEquals(1, released.get())
+        assertEquals(if (inStart) 0 else 1, started.get())
+        assertFalse(sink.started)
+    }
+
     @Test fun stoppingIsNotAFailure() {
         val (r, source) = run(sounds(0..5))
         assertEquals(0, r.failures.get())

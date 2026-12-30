@@ -4,6 +4,10 @@ import android.os.SystemClock
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,15 +49,52 @@ internal fun validSpeed(mps: Float?, age: Long): Float? =
     mps?.takeIf { age in 0..5000 && it.isFinite() && it >= 0 }
 
 @Composable
+private fun speedReading(runtime: CarRuntime, now: Long): Pair<Int?, Boolean> {
+    val car by CarData.state.collectAsState()
+    val sensor = car.speed?.let { validSpeed(it.value.metersPerSecond.toFloat(), now - it.atMillis) }
+    val gps = runtime.carLocation?.takeIf { it.hasSpeed() }?.let { validSpeed(it.speed, now - it.time) }
+    return (sensor ?: gps)?.let { (it * 3.6f).roundToInt() } to (sensor != null)
+}
+
+@Composable
+internal fun MapSpeed(runtime: CarRuntime, editable: Boolean) {
+    val now by produceState(System.currentTimeMillis()) {
+        while (true) { delay(500); value = System.currentTimeMillis() }
+    }
+    val speed = speedReading(runtime, now).first
+    val store = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("workspace_home", 0)
+    var x by remember { mutableFloatStateOf(store.getFloat("speedX", .04f)) }
+    var y by remember { mutableFloatStateOf(store.getFloat("speedY", .7f)) }
+    BoxWithConstraints(Modifier.fillMaxSize().padding(5.dp)) {
+        val diameter = minOf(54.dp, maxWidth, maxHeight)
+        val side = with(androidx.compose.ui.platform.LocalDensity.current) { diameter.roundToPx() }
+        val dx = (constraints.maxWidth - side).coerceAtLeast(0)
+        val dy = (constraints.maxHeight - side).coerceAtLeast(0)
+        val move = if (!editable) Modifier else Modifier.pointerInput(dx, dy) {
+            detectDragGestures(onDragEnd = {
+                store.edit().putFloat("speedX", x).putFloat("speedY", y).apply()
+            }) { change, delta ->
+                change.consume()
+                if (dx > 0) x = (x + delta.x / dx).coerceIn(0f, 1f)
+                if (dy > 0) y = (y + delta.y / dy).coerceIn(0f, 1f)
+            }
+        }
+        Column(Modifier.offset { IntOffset((x * dx).roundToInt(), (y * dy).roundToInt()) }
+            .size(diameter).background(Color(0xE6192331), CircleShape).then(move),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(speed?.toString() ?: "—", color = Color.White, fontSize = 19.sp, lineHeight = 21.sp, fontWeight = FontWeight.Bold)
+            Text("km/h", color = Color.White, fontSize = 11.sp, lineHeight = 13.sp)
+        }
+    }
+}
+
+@Composable
 fun VehicleDashboard(runtime: CarRuntime, modifier: Modifier) {
     val colors = MaterialTheme.colorScheme
     val now by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); delay(1000) }
     }
-    val car by CarData.state.collectAsState()
-    val sensor = car.speed?.let { validSpeed(it.value.metersPerSecond.toFloat(), now - it.atMillis) }
-    val gps = runtime.carLocation?.takeIf { it.hasSpeed() }?.let { validSpeed(it.speed, now - it.time) }
-    val speed = (sensor ?: gps)?.let { (it * 3.6f).roundToInt() }
+    val (speed, fromSensor) = speedReading(runtime, now)
     val locale = remember { Locale("vi", "VN") }
     val clock = remember { SimpleDateFormat("HH:mm", locale) }
     val date = remember { SimpleDateFormat("EEE, dd/MM", locale) }
@@ -92,8 +133,8 @@ fun VehicleDashboard(runtime: CarRuntime, modifier: Modifier) {
                             Text("km/h", style=MaterialTheme.typography.labelSmall)
                         }
                         if (tall || wide) Text(when {
-                            sensor != null -> "Từ xe"
-                            gps != null -> "GPS"
+                            fromSensor -> "Từ xe"
+                            speed != null -> "GPS"
                             else -> "Chờ tốc độ"
                         }, style=MaterialTheme.typography.labelSmall, color=colors.primary)
                     }
